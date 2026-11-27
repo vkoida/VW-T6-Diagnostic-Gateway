@@ -1,0 +1,5 @@
+---
+name: vw-t6-diagnostics
+description: Read VW T6 vehicle telemetry, DTC, experimental DPF and Home Assistant history without transmitting vehicle commands.
+---
+Run vehicle.py from this skill directory using Python with paho-mqtt 2.x. Commands: status, telemetry, dtc, dpf, report, entities, history --entity ENTITY --hours 24. Use --seconds 20 for a longer MQTT capture. No command publishes MQTT or calls Home Assistant services. Do not invent missing values; offline does not prove ignition off. DTC and experimental profiles are non-retained events, so request the owner to initiate the existing web UI read only while stationary if necessary. Treat all experimental results as unverified. Report evidence, timestamp, missing readings, and limitations; do not claim a mechanical diagnosis from a single code. Never reveal credentials or VIN unnecessarily. Do not send raw CAN, wake ECU, change profiles, clear faults or initiate regeneration. History requires configured HA_TOKEN and known entity IDs. Do not interpret event samples as time-weighted averages.

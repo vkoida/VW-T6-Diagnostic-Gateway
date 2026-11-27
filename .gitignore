@@ -1,0 +1,10 @@
+config.json
+.env
+.env.*
+.pio/
+.venv/
+__pycache__/
+*.pyc
+*.bin
+*.elf
+*.log

@@ -1,0 +1,4 @@
+# Merge into existing configuration.yaml, do not overwrite existing recorder config.
+recorder:
+  purge_keep_days: 90
+  commit_interval: 10
