@@ -20,3 +20,6 @@ Four standard PID 78 EGT channels egt_b1s1–4 are available via HA and SQLite t
 
 ## Firmware v2.3.10
 Use `.venv/bin/python regen_analysis.py --db /opt/data/t6-analytics/history.sqlite3 --hours 168` for possible regeneration completion evidence only. Never assert actual regeneration, absence of regeneration or exact cycle start/end. No vehicle commands. Owner alone can arm optional volatile automatic profile locally while parked, after verifying ignition-switched power. Do not arm it on behalf of user.
+
+## Firmware v2.3.11
+Use cached `/api/dpf-pressure` locally with owner authorization; Hermes uses SQLite trend for exhaust_pressure_b1, dpf_delta_b1 and dpf_delta_b2 when present. PID73 is not DPF delta. Unknown or unsupported is not zero. No VAG pressure DID verified, no write or forced regen. Operating context is asynchronous.

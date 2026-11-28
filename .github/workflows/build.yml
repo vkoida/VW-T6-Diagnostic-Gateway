@@ -21,6 +21,7 @@ jobs:
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/diagnostic_codec_test.cpp -o /tmp/t6-codec-test && /tmp/t6-codec-test
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/identity_ascii_test.cpp -o /tmp/t6-identity-test && /tmp/t6-identity-test
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/egt_codec_test.cpp -o /tmp/t6-egt-test && /tmp/t6-egt-test
+      - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/pressure_codec_test.cpp -o /tmp/t6-pressure-test && /tmp/t6-pressure-test
       - run: pio run -d firmware -e t6
       - uses: actions/upload-artifact@v4
         with:
@@ -43,3 +44,4 @@ jobs:
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_dpf_analysis.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_egt.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_regen_analysis.py
+      - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_pressure.py

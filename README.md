@@ -46,3 +46,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.10
 [Experimental regeneration monitoring](docs/versions/v2.3.10.md): offline evidence analysis, optional volatile profile arm.
+
+## v2.3.11
+[DPF Pressure Research](docs/versions/v2.3.11.md): advertised-only PID73 and standard delta decoding, cached evidence and history.

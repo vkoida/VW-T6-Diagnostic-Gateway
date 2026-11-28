@@ -72,3 +72,7 @@
 ## v2.3.10
 - Local opt-in profile arm within active session, disarm on existing stops.
 - Offline possible regeneration completion analysis and tests; collector compatibility.
+
+## v2.3.11
+- Add advertised-only PID73 and pressure decoder, correct PID7B length.
+- Cached pressure evidence and asynchronous operating context; collector support and tests.

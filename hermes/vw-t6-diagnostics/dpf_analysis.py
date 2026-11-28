@@ -4,7 +4,7 @@ import argparse, datetime as dt, json, math, sqlite3
 from pathlib import Path
 from statistics import median
 
-NAMES=("dpf_soot_calc","dpf_soot_measured","dpf_distance","dpf_time","dpf_fuel","dpf_ash","dpf_regen_duration","ecu_odometer","egt_b1s1","egt_b1s2","egt_b1s3","egt_b1s4")
+NAMES=("dpf_soot_calc","dpf_soot_measured","dpf_distance","dpf_time","dpf_fuel","dpf_ash","dpf_regen_duration","ecu_odometer","egt_b1s1","egt_b1s2","egt_b1s3","egt_b1s4","exhaust_pressure_b1","dpf_delta_b1","dpf_delta_b2")
 def analyze(db,hours,now=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     cutoff=(now-dt.timedelta(hours=hours)).isoformat()

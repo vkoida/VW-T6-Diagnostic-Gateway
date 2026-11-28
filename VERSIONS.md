@@ -50,3 +50,6 @@
 
 ## v2.3.10
 [v2.3.10-regeneration-monitoring](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.10-regeneration-monitoring) — [notes](docs/versions/v2.3.10.md). Validation pending.
+
+## v2.3.11
+[v2.3.11-dpf-pressure-research](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.11-dpf-pressure-research) — [notes](docs/versions/v2.3.11.md). Validation pending.

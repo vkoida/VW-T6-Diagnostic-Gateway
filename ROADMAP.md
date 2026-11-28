@@ -59,3 +59,6 @@ EGT monitoring and history. Validate full cycle before regeneration inference; a
 
 ## v2.3.10
 Validate optional profile and offline hypotheses on normal driving. Pressure, verified regeneration state, ODX and adaptation remain unresolved.
+
+## v2.3.11
+Validate PID73 availability and standard pressure evidence; acquire exact licensed G505 description if unsupported. Ash adaptation remains blocked.

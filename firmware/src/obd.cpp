@@ -149,7 +149,7 @@ bool serviceIdentityRead(uint16_t did,uint8_t* out,size_t& len){
 }
 
 bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len){
- len=0;if(pid<0x78||pid>0x7C)return false;
+ len=0;if(pid!=0x73&&(pid<0x78||pid>0x7C))return false;
  const uint8_t req[]={1,pid};
  return exchange(req,2,out,len);
 }
