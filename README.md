@@ -4,6 +4,8 @@ Firmware v2.0 AUTO for LILYGO T-2CAN-FD (ESP32-S3), classic CAN B at 500 kbit/s,
 
 - [Firmware documentation](docs/FIRMWARE.md)
 - [Hermes / Home Assistant installation](docs/INTEGRATION.md)
+- [Version catalog / Каталог версий](VERSIONS.md)
+- [Versioning and build rules](docs/VERSIONING.md)
 - [Roadmap](ROADMAP.md)
 - [Changelog](CHANGELOG.md)
 
@@ -11,4 +13,4 @@ Build locally: `cd firmware && pio run -e t6`. OTA file: `firmware/.pio/build/t6
 
 Hermes uses MQTT subscriptions and optional Home Assistant history GET requests; no vehicle commands. Configure credentials locally from the example file. Keep this repository private; firmware retains the original default setup AP password, and local HTTP/MQTT security limitations apply.
 
-The imported firmware and integration have not been built or tested against hardware in this repository.
+v2.0 CI build succeeded; full hardware validation of this exact commit has not been documented.
