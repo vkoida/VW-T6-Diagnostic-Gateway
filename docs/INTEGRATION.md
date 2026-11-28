@@ -10,3 +10,6 @@ Read-only skill. No firmware update, no MQTT publishes, no new ECU requests.
 
 ## Firmware 2.1
 Hermes v1.2 additionally listens for advanced diagnostics MQTT events. Start `vehicle.py diagnostics --seconds 60 --save report-new.json` first (new path only), then manually initiate a read at the local adapter `/diagnostics` page. MQTT delivery is non-retained, QoS 0; a missed event means unknown, not zero. The web JSON is the authoritative report and must be exported before clear. No persistent collector or new HA entities are installed automatically. Existing MQTT sensors and HA recorder settings remain unchanged.
+
+## v2.2 local report archive
+Use archive.py import/list/compare on exported JSON; see docs/versions/v2.2.md. No network or vehicle writes by archive.py.

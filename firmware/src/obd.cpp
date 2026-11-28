@@ -125,3 +125,9 @@ bool clearEngineDtc(uint8_t* out,size_t& len){
  if(ok&&len==1&&out[0]==0x44)stats.responses++;
  return ok;
 }
+
+bool serviceSessionRequest(uint8_t sub,uint8_t* out,size_t& len){
+ len=0;if(sub!=1&&sub!=3)return false;
+ const uint8_t req[]={0x10,sub};
+ return exchange(req,2,out,len);
+}

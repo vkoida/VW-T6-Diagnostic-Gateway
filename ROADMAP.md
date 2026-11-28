@@ -23,3 +23,6 @@
 
 ## Правила перехода
 CI не заменяет тест на автомобиле. Сначала чтение на стоянке; операции изменения допускаются только по проверенной сервисной процедуре, с явным подтверждением владельца. DPF ash не сбрасывается при обычной регенерации. Не реализовывать обход авторизации, подбор ключей, произвольную запись или автоматическое пробуждение автомобиля.
+
+## v2.2 scope update
+Session test implemented; Security Access authorization remains pending documented ECU-specific procedure. Automatic archive collection and full DTC dictionary remain future work. v2.3 ash adaptation gated on verified procedure.

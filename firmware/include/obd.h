@@ -22,3 +22,5 @@ bool readProfileDid(uint16_t did,String& hex,uint32_t& raw,uint8_t& bytes);
 // Fixed OBD services for advanced diagnostics. No user-supplied CAN addresses or payloads.
 bool readAdvancedObd(uint8_t service,uint8_t pid,uint8_t* out,size_t& len);
 bool clearEngineDtc(uint8_t* out,size_t& len);
+
+bool serviceSessionRequest(uint8_t sub,uint8_t* out,size_t& len);

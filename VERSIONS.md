@@ -14,3 +14,6 @@
 - [Правила выпуска и компиляции](docs/VERSIONING.md)
 
 Версии 1.x из прежних архивов пока не импортированы в этот GitHub-репозиторий. Не считать их доступными ветками.
+
+## v2.2
+[v2.2-session-manager](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.2-session-manager) — [description](docs/versions/v2.2.md). CI and hardware verification pending.

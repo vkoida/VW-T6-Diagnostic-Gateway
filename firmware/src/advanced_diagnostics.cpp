@@ -8,6 +8,7 @@
 #include "obd.h"
 #include "advanced_diagnostics.h"
 #include "diagnostic_codec.h"
+#include "session_manager.h"
 
 extern WebServer web;
 extern PubSubClient mqtt;
@@ -38,7 +39,7 @@ constexpr FreezePid freezePids[]={
 constexpr size_t FREEZE_COUNT=sizeof(freezePids)/sizeof(freezePids[0]);
 const char* mapNames[]={"freeze_map_00","freeze_map_20","freeze_map_40"};
 bool allowed(){
- return active&&canOK&&!scanning&&!updating&&!rebootPending&&!paused&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;
+ return !sessionBusy()&&active&&canOK&&!scanning&&!updating&&!rebootPending&&!paused&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;
 }
 bool authenticated(){
  if(otaAuth())return true;web.requestAuthentication();return false;
@@ -71,7 +72,7 @@ const char* topicFor(const char* section){
 void emit(const char* section,const char* stage,JsonObjectConst row){
  if(!mqtt.connected())return;
  DynamicJsonDocument d(4096);
- d["firmware"]="2.1";d["report_id"]=reportId;d["phase"]=stage;d["section"]=section;d["uptime_ms"]=millis();d["data"].set(row);
+ d["firmware"]="2.2";d["report_id"]=reportId;d["phase"]=stage;d["section"]=section;d["uptime_ms"]=millis();d["data"].set(row);
  if(d.overflowed()||measureJson(d)>1880){
   d["data"].clear();d["data"]["status"]="web_export_required";
  }
@@ -102,7 +103,7 @@ bool stationary(bool checkVoltage){
 bool reply(JsonObject row,uint8_t service,uint8_t pid,uint8_t* p,size_t& n){
  if(!request(service,pid,p,n)){row["status"]="no_response";return false;}
  row["raw_hex"]=hex(p,n);
- if(n>=3&&p[0]==0x7F&&p[1]==service){row["status"]="negative_response";row["nrc"]=p[2];return false;}
+ if(n>=3&&p[0]==0x7F&&p[1]==service){row["status"]="negative_response";row["nrc"]=p[2];row["nrc_text"]=p[2]==0x11?"Service not supported":p[2]==0x12?"Subfunction not supported":p[2]==0x22?"Conditions not correct":p[2]==0x31?"Request out of range":p[2]==0x33?"Security access denied":p[2]==0x78?"Response pending":"Other negative response";return false;}
  if(!n||p[0]!=service+0x40){row["status"]="unexpected_response";return false;}
  row["status"]="ok";return true;
 }
@@ -216,13 +217,34 @@ String csv(){
  if(!report["clear"].isNull()){String p;serializeJson(report["clear"],p);out+=csvQuote(reportId)+",clear,clear_result,"+csvQuote(p)+"\r\n";}
  return out;
 }
+String summaryHtml(){
+ String h;
+ for(const char* stage: {"before","after"}){
+  JsonObjectConst root=report[stage].as<JsonObjectConst>();if(root.isNull())continue;
+  h+="<h2>"+String(stage)+"</h2><table border='1' cellpadding='6'><tr><th>Section</th><th>Status</th><th>Result</th></tr>";
+  for(JsonPairConst item:root){
+   String name=item.key().c_str();JsonObjectConst r=item.value().as<JsonObjectConst>();
+   if(name.startsWith("freeze_map"))continue;
+   String value;
+   if(r["codes"].is<JsonArrayConst>()){for(JsonVariantConst code:r["codes"].as<JsonArrayConst>()){String c=code.as<String>();if(value.length())value+=", ";value+=c;if(c=="P0674")value+=" (Cylinder 4 glow plug circuit)";}if(!value.length())value="No codes";}
+   else if(!r["value"].isNull())value=String(r["value"].as<float>(),3)+" "+String(r["unit"]|"");
+   else if(!r["dtc"].isNull())value=r["dtc"].as<String>();
+   else if(!r["nrc_text"].isNull())value=r["nrc_text"].as<String>();
+   else if(name=="readiness"&&r["monitors"].is<JsonArrayConst>()){unsigned supported=0,complete=0;for(JsonObjectConst mon:r["monitors"].as<JsonArrayConst>()){if(mon["supported"].as<bool>()){supported++;if(mon["complete"].as<bool>())complete++;}}value=String(complete)+"/"+String(supported)+" supported complete; MIL "+String(r["mil"].as<bool>()?"ON":"OFF");}
+   else value="Not available / see raw data";
+   h+="<tr><td>"+escaped(name)+"</td><td>"+escaped(String(r["status"]|"unknown"))+"</td><td>"+escaped(value)+"</td></tr>";
+  }
+  h+="</table>";
+ }
+ return h;
+}
 void page(){
  if(!authenticated())return;noCache();
- String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 Diagnostics 2.1</title><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button,input{padding:10px;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:12px}fieldset{margin-top:16px}button:disabled{opacity:.5}</style><h1>VW T6 Advanced Diagnostics v2.1</h1><p><a href="/">Назад к телеметрии</a></p><p>Engine OBD-II, CAN 7E0 / 7E8. Стоянка, двигатель выключен, зажигание включено, стояночный тормоз. Неподтвержденные данные не считаются нулем.</p>)HTML";
+ String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 Diagnostics 2.2</title><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button,input{padding:10px;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:12px}fieldset{margin-top:16px}button:disabled{opacity:.5}</style><h1>VW T6 Advanced Diagnostics v2.2</h1><p><a href="/">Назад к телеметрии</a></p><p>Engine OBD-II, CAN 7E0 / 7E8. Стоянка, двигатель выключен, зажигание включено, стояночный тормоз. Неподтвержденные данные не считаются нулем.</p>)HTML";
  h+="<form method='post' action='/diagnostics/read'><input type='hidden' name='token' value='"+token+"'><button "+String((busy||!allowed())?"disabled":"")+">Read DTC / Freeze Frame / Readiness</button></form>";
  if(reportId.length()){
   h+="<p><a href='/diagnostics/report.json'>Download JSON</a> | <a href='/diagnostics/report.csv'>Download CSV</a></p>";
-  String json;serializeJsonPretty(report,json);h+="<pre>"+escaped(json)+"</pre>";
+  String json;serializeJsonPretty(report,json);h+=summaryHtml();h+="<details><summary>Raw JSON</summary><pre>"+escaped(json)+"</pre></details>";
  }
  if(ENABLE_ENGINE_DTC_CLEAR){
   h+="<fieldset><legend>Clear engine DTC — destructive service 04</legend><p>Удаляет сохраненные данные, стоп-кадры и сбрасывает Readiness. Не устраняет неисправность. Permanent DTC могут остаться. Сначала сохраните JSON. Только после ремонта.</p>";
@@ -264,7 +286,7 @@ void advancedRoutes(){
   if(busy||!allowed()||!stationary(false)){web.send(409,"text/plain","Active ECU, ignition on, engine off and zero vehicle speed required");return;}
   stopProfile();extEnabled=false;invalidate();
   report.clear();reportId=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
-  report["report_id"]=reportId;report["firmware"]="2.1";report["scope"]="engine_obd_only";
+  report["report_id"]=reportId;report["firmware"]="2.2";report["scope"]="engine_obd_only";
   report["request_can_id"]="7E0";report["response_can_id"]="7E8";report["state"]="reading";report["started_uptime_ms"]=millis();
   report.createNestedObject("before");
   verifying=false;busy=true;step=0;jobStarted=millis();sessionValid=true;clearConsumed=false;backupIssued=false;

@@ -35,3 +35,4 @@ jobs:
       - run: python -m pip install -r hermes/vw-t6-diagnostics/requirements.txt
       - run: python -m compileall -q hermes
       - run: python hermes/vw-t6-diagnostics/vehicle.py --help
+      - run: python hermes/vw-t6-diagnostics/archive.py --help

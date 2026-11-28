@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2
+- Readable diagnostic tables, P0674 description and NRC labels.
+- Local JSON archive with UTC import timestamp and comparison.
+- Bounded engine UDS diagnostic-session test; no key exchange, adaptation or coding.
+
 ## Firmware v2.1 / Hermes skill v1.2
 - Engine OBD-II stored, pending and permanent DTC, freeze frame 0, diesel/spark readiness.
 - Authenticated web report, JSON/CSV export, MQTT events grouped by report ID.
