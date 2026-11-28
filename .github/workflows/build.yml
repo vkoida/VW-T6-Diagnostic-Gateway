@@ -48,3 +48,4 @@ jobs:
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_pressure.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_database_explorer.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_workshop_kb.py
+      - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_scan_archive.py

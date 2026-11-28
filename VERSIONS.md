@@ -71,3 +71,6 @@ Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchange
 
 ## v2.4.1
 [Transport & DTC Reliability](docs/versions/v2.4.1.md) — pending wait, response filtering, physical stationary checks, ASAM read, DTC mask and offline analysis. Workshop KB retained.
+
+## v2.4.2
+[Gateway research and ECU inventory](docs/versions/v2.4.2.md) — expanded candidate links, observed ECU catalog and local scan archive. Gateway installation list remains unresolved.

@@ -1,0 +1,99 @@
+{
+  "schema": "t6_vehicle_catalog_v1",
+  "source_report": "75ad57c0-2308f7a5",
+  "firmware": "2.4.1",
+  "installation_list_verified": false,
+  "modules": [
+    {
+      "address": "01",
+      "label": "Engine",
+      "part": "04L906056KG",
+      "software": "6168",
+      "asam": "EV_ECM20TDI03004L906056KG",
+      "tx": 2016,
+      "rx": 2024
+    },
+    {
+      "address": "02",
+      "label": "DSG DQ500",
+      "part": "0BT300046J",
+      "software": "5301",
+      "asam": "EV_TCMDQ500021",
+      "tx": 2017,
+      "rx": 2025
+    },
+    {
+      "address": "03",
+      "label": "ABS",
+      "part": "7E0907379P",
+      "software": "0133",
+      "asam": "EV_Brake1ESCCONTIVN75XGP2",
+      "tx": 1811,
+      "rx": 1917
+    },
+    {
+      "address": "08",
+      "label": "HVAC",
+      "part": "7E0907047AG",
+      "software": "0708",
+      "asam": "EV_ClimaticT5",
+      "tx": 1862,
+      "rx": 1968
+    },
+    {
+      "address": "10",
+      "label": "Parking aid",
+      "part": "7E0919475T",
+      "software": "0212",
+      "asam": "EV_VW75XParkAssis4K",
+      "tx": 1802,
+      "rx": 1908
+    },
+    {
+      "address": "13",
+      "label": "ACC",
+      "part": "7N0907572C",
+      "software": "0211",
+      "asam": "EV_ACCBEGVW361",
+      "tx": 1879,
+      "rx": 1985
+    },
+    {
+      "address": "15",
+      "label": "Airbag",
+      "part": "7E0959655J",
+      "software": "0018",
+      "asam": "EV_AirbaVW10BPAVW12X",
+      "tx": 1813,
+      "rx": 1919
+    },
+    {
+      "address": "17",
+      "label": "Instruments",
+      "part": "7E0920870S",
+      "software": "1107",
+      "asam": "EV_Kombi_UDS_VDD_RM09",
+      "tx": 1812,
+      "rx": 1918
+    },
+    {
+      "address": "18",
+      "label": "Auxiliary heater",
+      "part": "7E0963272B",
+      "software": "0009",
+      "asam": "EV_AuxilParkiHeateWOST5G2",
+      "tx": 1898,
+      "rx": 2004
+    }
+  ],
+  "unanswered": [
+    "19",
+    "09",
+    "16",
+    "56",
+    "5F",
+    "69",
+    "22"
+  ],
+  "note": "Observed responses only; not a gateway installation list."
+}

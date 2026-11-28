@@ -41,3 +41,6 @@ For repair questions consult the local owner-indexed manual using `python3 /opt/
 
 ## Firmware v2.4.1
 Offline scan interpretation: `python3 /opt/data/skills/vw-t6-diagnostics/scan_analysis.py REPORT.json`. All eight status bits decoded using availability mask; unsupported flags are null. NRC78 pending is not an ECU fault; incomplete reads are unknown. Scan uses 19022F (fault-evidence bits), not full list; no automatic vehicle operations. Workshop KB retained.
+
+## Firmware v2.4.2
+Owner-maintained scan archive: `python3 scan_archive.py catalog`, `python3 scan_archive.py list`, `python3 scan_archive.py compare FIRST SECOND`. Owner imports reports explicitly; agent read-only. Catalog is observed nine modules, not verified installation list. Expanded candidate links are unverified on T6. Do not automatically start scans.
