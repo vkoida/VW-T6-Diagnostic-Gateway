@@ -31,3 +31,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.6
 [DPF Service Preparation](docs/versions/v2.3.6.md): browser-local maintenance worksheet at `/dpf-worksheet`, diagnostic snapshot comparison, export. No new ECU write capability.
+
+## HA + Hermes integration v1.3
+[Deployment and validation](docs/HA-HERMES-INTEGRATION.md). Firmware v2.3.6 unchanged.

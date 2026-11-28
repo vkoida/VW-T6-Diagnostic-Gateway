@@ -1,0 +1,32 @@
+# Example view. Replace entity IDs using HA Settings > Devices & services > Entities.
+# Firmware already publishes discovery; do not duplicate MQTT sensors.
+title: VW T6 DPF
+path: vw-t6-dpf
+cards:
+  - type: entities
+    title: DPF — experimental candidates
+    entities:
+      - sensor.volkswagen_t6_experimental_dpf_ash
+      - sensor.volkswagen_t6_experimental_dpf_soot_calc
+      - sensor.volkswagen_t6_experimental_dpf_soot_measured
+      - sensor.volkswagen_t6_experimental_dpf_distance
+      - sensor.volkswagen_t6_experimental_dpf_time
+      - sensor.volkswagen_t6_experimental_dpf_fuel
+      - sensor.volkswagen_t6_experimental_dpf_regen_duration
+      - sensor.volkswagen_t6_experimental_ecu_odometer
+  - type: history-graph
+    title: Soot candidates — last 24h
+    hours_to_show: 24
+    entities:
+      - sensor.volkswagen_t6_experimental_dpf_soot_calc
+      - sensor.volkswagen_t6_experimental_dpf_soot_measured
+  - type: history-graph
+    title: Ash candidate — last 7 days
+    hours_to_show: 168
+    entities:
+      - sensor.volkswagen_t6_experimental_dpf_ash
+  - type: history-graph
+    title: Distance since regeneration candidate
+    hours_to_show: 168
+    entities:
+      - sensor.volkswagen_t6_experimental_dpf_distance
