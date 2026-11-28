@@ -6,7 +6,7 @@ def utc(): return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def load(path):
     d=json.loads(Path(path).read_text())
     if not isinstance(d,dict) or not re.fullmatch(r"[a-fA-F0-9-]{1,80}",str(d.get("report_id",""))): raise ValueError("Invalid report ID")
-    if d.get("scope") not in ("engine_obd_only","engine_dpf_read_only","engine_session_test"): raise ValueError("Unexpected report scope")
+    if d.get("scope") not in ("engine_obd_only","engine_dpf_read_only","engine_session_test","engine_adaptation_research"): raise ValueError("Unexpected report scope")
     return d
 def archive(source,folder):
     d=load(source);folder=Path(folder);folder.mkdir(parents=True,exist_ok=True,mode=0o700)

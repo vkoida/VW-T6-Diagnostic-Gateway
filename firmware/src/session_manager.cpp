@@ -30,14 +30,18 @@ constexpr Probe probes[]={
  {0x207D,"regen_duration_candidate",2,1.0f,"s"},
  {0x295A,"odometer_candidate",3,1.0f,"km"}};
 constexpr size_t COUNT=sizeof(probes)/sizeof(probes[0]);
-DynamicJsonDocument dpfReport(16384), sessionReport(8192);
+DynamicJsonDocument dpfReport(16384), sessionReport(8192), researchReport(24576);
+bool research=false;
+size_t researchCursor=0;
+String researchResult="Not tested";
+constexpr uint16_t identityDids[]={0xF187,0xF189,0xF191,0xF192,0xF193,0xF194,0xF195,0xF180,0xF181,0xF182,0xF188,0xF19E};
 bool running=false,dpf=false;
-DynamicJsonDocument& current(){return dpf?dpfReport:sessionReport;}
+DynamicJsonDocument& current(){return research?researchReport:(dpf?dpfReport:sessionReport);}
 #define report current()
 uint32_t started=0,lastKeep=0;
 size_t dpfProbeIndex=0;
 String dpfResult="Not tested", sessionResult="Not tested";
-String& currentResult(){return dpf?dpfResult:sessionResult;}
+String& currentResult(){return research?researchResult:(dpf?dpfResult:sessionResult);}
 #define result currentResult()
 bool allowed(){return active&&canOK&&!scanning&&!updating&&!rebootPending&&!paused&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;}
 bool stopped();
@@ -45,7 +49,7 @@ String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";
 String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
 void event(const char* type,JsonObjectConst row){
  if(!mqtt.connected())return;
- DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.3";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.4";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
  if(msg.overflowed()||measureJson(msg)>1750)return;
  String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
 }
@@ -86,7 +90,7 @@ void closeSession(const char* why){
  report["default_confirmed"]=ok;report["completed_uptime_ms"]=millis();
  report["status"]=ok?why:"default_unconfirmed";
  result+=ok?"; default session confirmed":"; default unconfirmed, polling stopped";
- if(dpf){StaticJsonDocument<512> end;end["report_id"]=report["report_id"];end["status"]=report["status"];end["default_confirmed"]=ok;end["parameters_count"]=report["parameters"].size();event("finished",end.as<JsonObjectConst>());}
+ if(dpf&&!research){StaticJsonDocument<512> end;end["report_id"]=report["report_id"];end["status"]=report["status"];end["default_confirmed"]=ok;end["parameters_count"]=report["parameters"].size();event("finished",end.as<JsonObjectConst>());}
  if(!ok){autoAttempted=true;stopSession("DPF service return unconfirmed");}
 }
 bool auth(){if(otaAuth())return true;web.requestAuthentication();return false;}
@@ -115,12 +119,12 @@ void readProbe(const Probe& p){
    if((p.width==2&&raw==0xFFFF)||(p.width==3&&raw==0xFFFFFF))row["status"]="sentinel_or_limit";
    else{row["status"]="candidate_only";row["candidate_value"]=raw*p.scale;}}
  }
- event(p.label,row);
+ if(!research)event(p.label,row);
 }
 void begin(bool isDpf){
  stopProfile();extEnabled=false;invalidate();
- dpf=isDpf;report.clear();dpfProbeIndex=0;started=millis();lastKeep=started;
- report["firmware"]="2.3.3";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
+ research=false;dpf=isDpf;report.clear();dpfProbeIndex=0;started=millis();lastKeep=started;
+ report["firmware"]="2.3.4";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
  report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
  if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
  if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
@@ -128,10 +132,48 @@ void begin(bool isDpf){
  if(isDpf)report["default_confirmed"]=true;
  started=millis();lastKeep=started;running=true;result=isDpf?"Default session accepted; reading DPF":"Extended session accepted";report["status"]="running";
 }
+void researchRead(uint16_t did){
+ uint8_t p[256]={};size_t n=0;bool got=serviceIdentityRead(did,p,n);
+ char key[5],request[7];snprintf(key,sizeof(key),"%04X",did);snprintf(request,sizeof(request),"22%04X",did);
+ log(request,got,p,n);
+ auto r=report["identification"].createNestedObject(String(key));r["did"]=String(key);r["raw_hex"]=hex(p,n);
+ if(!got){r["status"]="no_response";return;}
+ if(n>=3&&p[0]==0x7F&&p[1]==0x22){r["status"]="negative_response";r["nrc"]=p[2];return;}
+ if(n<4||p[0]!=0x62||p[1]!=(did>>8)||p[2]!=(did&255)){r["status"]="unexpected_response";return;}
+ lastEcuReply=millis();r["status"]="positive";r["payload_hex"]=hex(p+3,n-3);
+ String ascii;bool printable=true;for(size_t i=3;i<n;i++){if(p[i]<32||p[i]>126){printable=false;break;}ascii+=(char)p[i];}
+ if(printable)r["ascii"]=ascii;
+}
+void beginResearch(){
+ stopProfile();extEnabled=false;invalidate();
+ research=true;dpf=false;report.clear();researchCursor=0;started=millis();
+ report["firmware"]="2.3.4";report["scope"]="engine_adaptation_research";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
+ report["started_uptime_ms"]=started;report["requested_mode"]="default";report["security_access"]="not_configured";report["adaptation_enabled"]=false;
+ report["write_channel_verified"]=false;report["ash_units_verified"]=false;report["asam_dataset_candidate"]="EV_ECM20TDI03004L906056KG";report["asam_dataset_verified"]=false;
+ report.createNestedArray("journal");report.createNestedObject("identification");report.createNestedObject("parameters");
+ if(!stopped()){result="Stationary check failed";report["status"]="conditions_failed";return;}
+ if(!session(1)){closeSession("Default session not confirmed");return;}
+ if(!identity()){closeSession("ECU identity mismatch or missing");return;}
+ running=true;result="Reading identity and original Ash candidate";report["status"]="running";
+}
+void researchPage(){
+ if(!auth())return;web.sendHeader("Cache-Control","no-store");
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}button{padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href='/'>Home</a> | <a href='/dpf-service'>DPF service</a><h1>Adaptation Research v2.3.4</h1>";
+ h+="<section><b>"+esc(researchResult)+"</b><p>Park, parking brake, ignition on, engine off. Read-only research. No security access request or write.</p><form method='post' action='/adaptation-research/read'><input type='hidden' name='token' value='"+token+"'><button "+String(running?"disabled":"")+">Read ECU identity and Ash backup</button></form></section>";
+ h+="<section><h2>Authorization and adaptation</h2><p>Security Access: not configured (actual ECU lock state unknown).</p><p>IDE07903: address, encoding, conditions and authorization not verified.</p><button disabled>Authorize</button> <button disabled>Write Ash Mass</button><p>406C is a read candidate only. No reset or regeneration.</p></section>";
+ h+="<section><h2>Original Ash candidate</h2>";
+ auto ash=researchReport["parameters"]["ash_candidate"].as<JsonObjectConst>();
+ if(ash.isNull())h+="Not available";
+ else h+="Raw: "+esc(String(ash["raw_hex"]|""))+"; candidate: "+(ash["candidate_value"].isNull()?String("Unavailable"):String(ash["candidate_value"].as<float>(),3)+" g");
+ h+="<p><a href='/adaptation-research/report.json'>Export research JSON</a></p></section>";
+ String json;serializeJsonPretty(researchReport,json);h+="<details><summary>Identification and diagnostic journal</summary><pre>"+esc(json)+"</pre></details>";
+ if(running)h+="<script>setTimeout(()=>location.reload(),1500)</script>";
+ web.send(200,"text/html; charset=utf-8",h);
+}
 void page(bool isDpf){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
- h+=isDpf?"<h1>DPF Service Manager v2.3.3</h1>":"<h1>Diagnostic Session Manager v2.3.3</h1>";
+ h+=isDpf?"<h1>DPF Service Manager v2.3.4</h1>":"<h1>Diagnostic Session Manager v2.3.4</h1>";
  DynamicJsonDocument& view=isDpf?dpfReport:sessionReport;
  String viewResult=isDpf?dpfResult:sessionResult;
  h+="<section><b>"+esc(viewResult)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";
@@ -162,8 +204,15 @@ void sessionCancel(){
 bool sessionPoll(uint32_t now){
  if(!running)return false;
  if(!allowed()||now-started>=LIMIT_MS){closeSession("session timeout or connection loss");return true;}
- if(!dpf&&now-started>=3000){closeSession("Extended session accepted");return true;}
- if(!dpf&&now-lastKeep>=KEEPALIVE_MS){if(!keep())closeSession("Tester Present failed");return true;}
+ if(!dpf&&!research&&now-started>=3000){closeSession("Extended session accepted");return true;}
+ if(!dpf&&!research&&now-lastKeep>=KEEPALIVE_MS){if(!keep())closeSession("Tester Present failed");return true;}
+ if(research){
+  constexpr size_t N=sizeof(identityDids)/sizeof(identityDids[0]);
+  if(researchCursor>N){closeSession("Research read finished");return true;}
+  if(!stopped()){closeSession("Stationary check failed");return true;}
+  if(researchCursor==0)readProbe(probes[0]);else researchRead(identityDids[researchCursor-1]);
+  researchCursor++;return true;
+ }
  if(dpf){
   if(dpfProbeIndex>=COUNT){closeSession("DPF read finished");return true;}
   if(!stopped()){closeSession("Stationary check failed");return true;}
@@ -172,6 +221,9 @@ bool sessionPoll(uint32_t now){
  return true;
 }
 void sessionRoutes(){
+ web.on("/adaptation-research",HTTP_GET,researchPage);
+ web.on("/adaptation-research/read",HTTP_POST,[](){if(!postAuth())return;if(running||advancedBusy()||!allowed()){web.send(409,"text/plain","Stationary active ECU required");return;}beginResearch();redirect("/adaptation-research");});
+ web.on("/adaptation-research/report.json",HTTP_GET,[](){if(!auth())return;web.sendHeader("Cache-Control","no-store");web.sendHeader("Content-Disposition","attachment; filename=t6-adaptation-research.json");String json;serializeJsonPretty(researchReport,json);web.send(200,"application/json",json);});
  web.on("/service-session",HTTP_GET,[](){page(false);});
  web.on("/dpf-service",HTTP_GET,[](){page(true);});
  web.on("/dpf-service/report.json",HTTP_GET,[](){if(!auth())return;web.sendHeader("Cache-Control","no-store");web.sendHeader("Content-Disposition","attachment; filename=t6-dpf-service.json");String json;serializeJsonPretty(dpfReport,json);web.send(200,"application/json",json);});

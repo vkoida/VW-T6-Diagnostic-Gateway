@@ -29,3 +29,6 @@
 
 ## v2.3.3
 [v2.3.3-dpf-monitoring](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.3-dpf-monitoring) — [description](docs/versions/v2.3.3.md). CI and vehicle test pending.
+
+## v2.3.4
+[v2.3.4-adaptation-research](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.4-adaptation-research) — [description](docs/versions/v2.3.4.md). Build and vehicle test pending.

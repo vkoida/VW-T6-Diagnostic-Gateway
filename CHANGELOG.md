@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.3.4
+- Separate read-only adaptation research report and UI, fixed standardized ECU identification reads, fresh original Ash candidate snapshot.
+- Security Access and adaptation writes remain unimplemented; no guessed DID or key.
+- Hermes archive accepts research exports and history accepts v2.3.4.
+
 ## v2.3.3
 - Copy transient ArduinoJson journal strings; clear correct independent report; protect truncated journal rows.
 - DPF cache dashboard, profile metadata and MQTT local history collector with tests.

@@ -38,3 +38,6 @@ Default-session DPF compatibility fix based on actual vehicle responses. Validat
 
 ## v2.3.3
 Monitor eight existing candidate readings, archive MQTT samples locally, correct journal. Validate reference values, pressure/temperature and regeneration mapping separately before service adaptation.
+
+## v2.3.4
+Read-only identity and original Ash candidate research. Obtain exact OEM diagnostic dataset and approved service procedure before implementing authorization or any write. v2.4 full vehicle scan deferred.

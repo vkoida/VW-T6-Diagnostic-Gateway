@@ -72,7 +72,7 @@ const char* topicFor(const char* section){
 void emit(const char* section,const char* stage,JsonObjectConst row){
  if(!mqtt.connected())return;
  DynamicJsonDocument d(4096);
- d["firmware"]="2.3.3";d["report_id"]=reportId;d["phase"]=String(stage);d["section"]=String(section);d["uptime_ms"]=millis();d["data"].set(row);
+ d["firmware"]="2.3.4";d["report_id"]=reportId;d["phase"]=String(stage);d["section"]=String(section);d["uptime_ms"]=millis();d["data"].set(row);
  if(d.overflowed()||measureJson(d)>1880){
   d["data"].clear();d["data"]["status"]="web_export_required";
  }
@@ -240,7 +240,7 @@ String summaryHtml(){
 }
 void page(){
  if(!authenticated())return;noCache();
- String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 Diagnostics 2.3.3</title><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button,input{padding:10px;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:12px}fieldset{margin-top:16px}button:disabled{opacity:.5}</style><h1>VW T6 Advanced Diagnostics v2.3.3</h1><p><a href="/">Назад к телеметрии</a></p><p>Engine OBD-II, CAN 7E0 / 7E8. Стоянка, двигатель выключен, зажигание включено, стояночный тормоз. Неподтвержденные данные не считаются нулем.</p>)HTML";
+ String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 Diagnostics 2.3.4</title><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button,input{padding:10px;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:12px}fieldset{margin-top:16px}button:disabled{opacity:.5}</style><h1>VW T6 Advanced Diagnostics v2.3.4</h1><p><a href="/">Назад к телеметрии</a></p><p>Engine OBD-II, CAN 7E0 / 7E8. Стоянка, двигатель выключен, зажигание включено, стояночный тормоз. Неподтвержденные данные не считаются нулем.</p>)HTML";
  h+="<form method='post' action='/diagnostics/read'><input type='hidden' name='token' value='"+token+"'><button "+String((busy||!allowed())?"disabled":"")+">Read DTC / Freeze Frame / Readiness</button></form>";
  if(reportId.length()){
   h+="<p><a href='/diagnostics/report.json'>Download JSON</a> | <a href='/diagnostics/report.csv'>Download CSV</a></p>";
@@ -286,7 +286,7 @@ void advancedRoutes(){
   if(busy||!allowed()||!stationary(false)){web.send(409,"text/plain","Active ECU, ignition on, engine off and zero vehicle speed required");return;}
   stopProfile();extEnabled=false;invalidate();
   report.clear();reportId=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
-  report["report_id"]=reportId;report["firmware"]="2.3.3";report["scope"]="engine_obd_only";
+  report["report_id"]=reportId;report["firmware"]="2.3.4";report["scope"]="engine_obd_only";
   report["request_can_id"]="7E0";report["response_can_id"]="7E8";report["state"]="reading";report["started_uptime_ms"]=millis();
   report.createNestedObject("before");
   verifying=false;busy=true;step=0;jobStarted=millis();sessionValid=true;clearConsumed=false;backupIssued=false;

@@ -140,3 +140,10 @@ bool serviceDpfRead(uint16_t did,uint8_t* out,size_t& len){
  switch(did){case 0x406C:case 0x208B:case 0x208C:case 0x208D:case 0x2089:case 0x20D8:case 0x207D:case 0x295A:break;default:return false;}
  const uint8_t req[]={0x22,(uint8_t)(did>>8),(uint8_t)did};return exchange(req,3,out,len);
 }
+
+bool serviceIdentityRead(uint16_t did,uint8_t* out,size_t& len){
+ len=0;
+ switch(did){case 0xF180:case 0xF181:case 0xF182:case 0xF187:case 0xF188:case 0xF189:case 0xF191:case 0xF192:case 0xF193:case 0xF194:case 0xF195:case 0xF19E:break;default:return false;}
+ const uint8_t req[]={0x22,(uint8_t)(did>>8),(uint8_t)did};
+ return exchange(req,3,out,len);
+}
