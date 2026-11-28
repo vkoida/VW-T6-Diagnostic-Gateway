@@ -153,3 +153,8 @@ bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len){
  const uint8_t req[]={1,pid};
  return exchange(req,2,out,len);
 }
+
+bool readSensorResearch(uint16_t did,uint8_t* out,size_t& len){
+ len=0;switch(did){case 0x14F5:case 0x10F1:case 0x1AD4:case 0x1ABF:case 0x115C:case 0x1153:case 0x163B:case 0x167D:break;default:return false;}
+ const uint8_t req[]={0x22,(uint8_t)(did>>8),(uint8_t)did};return exchange(req,3,out,len);
+}

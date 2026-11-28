@@ -49,3 +49,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.11
 [DPF Pressure Research](docs/versions/v2.3.11.md): advertised-only PID73 and standard delta decoding, cached evidence and history.
+
+## v2.3.12
+[Extended UDS Sensor Research](docs/versions/v2.3.12.md): eight sourced fixed read candidates, cached report.

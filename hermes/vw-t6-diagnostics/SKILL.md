@@ -23,3 +23,6 @@ Use `.venv/bin/python regen_analysis.py --db /opt/data/t6-analytics/history.sqli
 
 ## Firmware v2.3.11
 Use cached `/api/dpf-pressure` locally with owner authorization; Hermes uses SQLite trend for exhaust_pressure_b1, dpf_delta_b1 and dpf_delta_b2 when present. PID73 is not DPF delta. Unknown or unsupported is not zero. No VAG pressure DID verified, no write or forced regen. Operating context is asynchronous.
+
+## Firmware v2.3.12
+Owner-only `/sensor-research` performs eight fixed candidate reads. Interpret exported JSON as raw evidence only; positive response does not verify semantics. No write, no new session transition. No automated research from Hermes.

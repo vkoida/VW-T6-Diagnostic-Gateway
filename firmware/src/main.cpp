@@ -89,7 +89,8 @@ void profileDiscovery(size_t i){
  char out[768];serializeJson(d,out,sizeof(out));publish(String("homeassistant/sensor/vw_t6/experimental_")+p.name+"/config",out,true);
 }
 void egtOffline();
-void stopProfile(){profileAutoArmed=false;egtOffline();profileEnabled=false;profileVerified=false;profileIdentityStep=0;for(size_t i=0;i<PROBE_COUNT;i++){probeValid[i]=false;if(mqtt.connected())publish(probeTopic(i,"availability"),"offline",true);}}
+void cancelSensorResearch();
+void stopProfile(){cancelSensorResearch();profileAutoArmed=false;egtOffline();profileEnabled=false;profileVerified=false;profileIdentityStep=0;for(size_t i=0;i<PROBE_COUNT;i++){probeValid[i]=false;if(mqtt.connected())publish(probeTopic(i,"availability"),"offline",true);}}
 void profileJson(JsonObject obj){obj["enabled"]=profileEnabled;obj["ecu_verified"]=profileVerified;obj["experimental"]=true;auto list=obj.createNestedObject("parameters");for(size_t i=0;i<PROBE_COUNT;i++){auto item=list.createNestedObject(probes[i].name);char did[5];snprintf(did,sizeof(did),"%04X",probes[i].did);item["did"]=did;item["enabled"]=probeSettings[i].enabled;item["interval_ms"]=probeSettings[i].interval;item["response_hex"]=probeHex[i];item["valid"]=probeValid[i];if(probeValid[i])item["candidate_value"]=probeValues[i];else item["candidate_value"]=nullptr;item["unit"]=probes[i].unit; if(probeSeen[i])item["age_s"]=(millis()-probeAt[i])/1000;}}
 // Optional standard OBD evidence, one bounded request every 5 seconds.
 // Only advertised PIDs, during an owner-started and identity-verified profile.
@@ -140,14 +141,14 @@ bool standardDpfPoll(uint32_t now){
   if(x.positive)lastEcuReply=x.at;
   if(pid==0x78)egtUpdate(p,x.positive?n:0);
   StaticJsonDocument<768>d;char key[3];snprintf(key,sizeof(key),"%02X",pid);
-  d["firmware"]="2.3.11";d["pid"]=String(key);d["service"]="01";d["raw_hex"]=x.raw;d["positive_expected_length"]=x.positive;d["uptime_ms"]=x.at;float pressure=0;bool pressureValid=x.positive&&decodePressure(pid,p,n,pressure);d["decoded"]=(pid==0x78&&x.positive)||pressureValid;if(pid==0x73||pid==0x7A||pid==0x7B){d["pressure_valid"]=pressureValid;d["pressure_unit"]="hPa";if(pressureValid)d["pressure_value"]=pressure;else d["pressure_value"]=nullptr;}d["ecu_part"]="04L906056KG";d["ecu_software"]="6168";
+  d["firmware"]="2.3.12";d["pid"]=String(key);d["service"]="01";d["raw_hex"]=x.raw;d["positive_expected_length"]=x.positive;d["uptime_ms"]=x.at;float pressure=0;bool pressureValid=x.positive&&decodePressure(pid,p,n,pressure);d["decoded"]=(pid==0x78&&x.positive)||pressureValid;if(pid==0x73||pid==0x7A||pid==0x7B){d["pressure_valid"]=pressureValid;d["pressure_unit"]="hPa";if(pressureValid)d["pressure_value"]=pressure;else d["pressure_value"]=nullptr;}d["ecu_part"]="04L906056KG";d["ecu_software"]="6168";
   String json;serializeJson(d,json);publish(topic("diagnostics/dpf_standard_raw"),json.c_str(),false);
   return true;
  }
  return false;
 }
 void standardDpfJson(JsonObject root){
- root["firmware"]="2.3.11";root["profile_active"]=profileEnabled&&profileVerified&&active;
+ root["firmware"]="2.3.12";root["profile_active"]=profileEnabled&&profileVerified&&active;
  root["bitmap_60_known"]=active&&!scanning&&scanPage>=3;root["decoded"]=false;
  auto rows=root.createNestedArray("standard_pids");
  const char* labels[]={"EGT bank 1","EGT bank 2","DPF pressure bank 1","DPF pressure bank 2","DPF temperature","Exhaust pressure (not DPF delta)"};
@@ -171,7 +172,7 @@ bool cachedPressure(uint8_t pid,float& v){
  }return false;
 }
 void pressureEvidence(JsonObject root){
- root["firmware"]="2.3.11";root["profile_active"]=active&&profileEnabled&&profileVerified;
+ root["firmware"]="2.3.12";root["profile_active"]=active&&profileEnabled&&profileVerified;
  root["bitmap_60_known"]=active&&!scanning&&scanPage>=3;
  root["ecu_part"]="04L906056KG";root["ecu_software"]="6168";
  root["sensor_location_verified"]=false;root["vag_pressure_did_verified"]=false;
@@ -183,6 +184,46 @@ void pressureEvidence(JsonObject root){
  const size_t idx[]={0,1,2,5,11};const char* keys[]={"rpm","speed_kmh","coolant_c","maf_g_s","barometric_kpa"};
  for(size_t i=0;i<5;i++){size_t k=idx[i];auto r=context.createNestedObject(keys[i]);bool ok=active&&valid[k]&&millis()-measured[k]<=10000;r["valid"]=ok;if(ok){r["value"]=values[k];r["age_s"]=(millis()-measured[k])/1000;}else r["value"]=nullptr;}
  root["note"]="PID 73 is exhaust pressure, not DPF delta. Context samples are asynchronous.";
+}
+// One-shot, local admin, fixed read-only candidates. No session transition or writes.
+struct SensorCandidate {uint16_t did;const char* label;const char* source;};
+const SensorCandidate sensorCandidates[]={
+ {0x14F5,"differential_pressure","both"},{0x10F1,"pressure_offset","dashboard"},
+ {0x1AD4,"regen_status","dashboard"},{0x1ABF,"ash_limit","dashboard"},
+ {0x115C,"service_regen_status","dashboard"},{0x1153,"ash_alternative","monitor"},
+ {0x163B,"post_injection_2","monitor"},{0x167D,"post_injection_3","monitor"}};
+constexpr size_t SENSOR_RESEARCH_COUNT=sizeof(sensorCandidates)/sizeof(sensorCandidates[0]);
+DynamicJsonDocument sensorResearchReport(12288);
+bool sensorResearchRunning=false;size_t sensorResearchCursor=0;uint32_t sensorResearchAt=0,sensorResearchStart=0;
+void cancelSensorResearch(){if(sensorResearchRunning){sensorResearchRunning=false;sensorResearchReport["status"]="interrupted";}}
+bool sensorResearchAllowed(){return active&&canOK&&profileEnabled&&profileVerified&&!scanning&&!paused&&!updating&&!rebootPending&&!sessionBusy()&&!advancedBusy()&&!extEnabled&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;}
+bool sensorResearchPoll(uint32_t now){
+ if(!sensorResearchRunning)return false;
+ if(!sensorResearchAllowed()||now-sensorResearchStart>30000){cancelSensorResearch();return false;}
+ if(now-sensorResearchAt<1000)return false;
+ sensorResearchAt=now;
+ uint32_t rpm=0,speed=0;
+ if(!requestPid(0x0C,2,rpm)||!requestPid(0x0D,1,speed)||speed!=0||rpm>4400){cancelSensorResearch();sensorResearchReport["status"]="stationary_or_idle_check_failed";return true;}
+ const auto& c=sensorCandidates[sensorResearchCursor];uint8_t p[256]={};size_t n=0;
+ bool got=readSensorResearch(c.did,p,n);bool positive=got&&n>=4&&p[0]==0x62&&p[1]==(c.did>>8)&&p[2]==(c.did&255);
+ bool negative=got&&n==3&&p[0]==0x7F&&p[1]==0x22;
+ if(positive||negative)lastEcuReply=millis();
+ auto r=sensorResearchReport["observations"].as<JsonArray>().createNestedObject();
+ char key[5];snprintf(key,sizeof(key),"%04X",c.did);r["did"]=String(key);r["candidate_label"]=c.label;r["source"]=c.source;
+ r["rpm"]=rpm/4.0f;r["speed_kmh"]=speed;r["uptime_ms"]=millis();r["mapping_verified"]=false;
+ String raw;const char* digits="0123456789ABCDEF";for(size_t i=0;i<n;i++){raw+=digits[p[i]>>4];raw+=digits[p[i]&15];}r["raw_hex"]=raw;
+ r["status"]=positive?"positive":negative?"negative":got?"unexpected_response":"no_response";
+ if(negative)r["nrc"]=p[2];
+ if(positive){r["payload_bytes"]=n-3;if(n<=7){uint32_t v=0;for(size_t i=3;i<n;i++)v=(v<<8)|p[i];r["raw_unsigned"]=v;if(n==5)r["raw_signed16"]=(int32_t)(v>=32768?v-65536LL:v);}}
+ if(sensorResearchReport.overflowed()){cancelSensorResearch();sensorResearchReport["status"]="buffer_limit";return true;}
+ if(++sensorResearchCursor>=SENSOR_RESEARCH_COUNT){sensorResearchRunning=false;sensorResearchReport["status"]="finished";sensorResearchReport["finished_ms"]=millis();}
+ return true;
+}
+void sensorResearchPage(){
+ if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px}</style><a href='/'>Home</a><h1>Extended UDS Sensor Research v2.3.12</h1><p>Park safely, engine off or stable idle in ventilation. Start existing profile first. Eight fixed read-only candidates from other VAG implementations. No verified physical units or session change.</p>";
+ h+="<form method='post' action='/sensor-research/start'><input type='hidden' name='token' value='"+token+"'><button>Read eight candidates</button></form><form method='post' action='/sensor-research/stop'><input type='hidden' name='token' value='"+token+"'><button>Stop research</button></form><p><a href='/sensor-research/report.json'>Export JSON</a></p><pre>";
+ String json;serializeJsonPretty(sensorResearchReport,json);h+=json+"</pre>";if(sensorResearchRunning)h+="<script>setTimeout(()=>location.reload(),1500)</script>";web.send(200,"text/html; charset=utf-8",h);
 }
 void startProfileCache(){
  profileEnabled=true;profileVerified=false;profileIdentityStep=0;profileAt=millis();probeCursor=0;standardDpfReset();memset(probeSeen,0,sizeof(probeSeen));
@@ -198,11 +239,11 @@ bool profilePoll(uint32_t now){
  bool ok=readProfileDid(p.did,probeHex[i],raw,bytes);probeSeen[i]=true;probeAt[i]=millis();if(ok)lastEcuReply=probeAt[i];probeValid[i]=ok&&cfg.bytes&&bytes==cfg.bytes;
  if(probeValid[i]){float v=(float)raw*cfg.scale+cfg.offset;probeValues[i]=v;if((raw==0xFFFF&&bytes==2)||(raw==0xFFFFFF&&bytes==3)||!isfinite(v))probeValid[i]=false;}
  if(probeValid[i]){profileDiscovery(i);char b[32];snprintf(b,sizeof(b),"%.2f",probeValues[i]);publish(probeTopic(i,"telemetry"),b);publish(probeTopic(i,"availability"),"online",true);}else publish(probeTopic(i,"availability"),"offline",true);
- StaticJsonDocument<1024> d;d["name"]=p.name;d["experimental"]=true;d["firmware"]="2.3.11";d["ecu_part"]="04L906056KG";d["ecu_software"]="6168";d["uptime_ms"]=probeAt[i];char did[5];snprintf(did,sizeof(did),"%04X",p.did);d["did"]=String(did);d["scale"]=cfg.scale;d["offset"]=cfg.offset;d["payload_bytes"]=bytes;d["response_hex"]=probeHex[i];d["valid"]=probeValid[i];if(probeValid[i])d["candidate_value"]=probeValues[i];else d["candidate_value"]=nullptr;d["unit"]=p.unit;String out;serializeJson(d,out);publish(topic("diagnostics/profile"),out.c_str(),false);return true;
+ StaticJsonDocument<1024> d;d["name"]=p.name;d["experimental"]=true;d["firmware"]="2.3.12";d["ecu_part"]="04L906056KG";d["ecu_software"]="6168";d["uptime_ms"]=probeAt[i];char did[5];snprintf(did,sizeof(did),"%04X",p.did);d["did"]=String(did);d["scale"]=cfg.scale;d["offset"]=cfg.offset;d["payload_bytes"]=bytes;d["response_hex"]=probeHex[i];d["valid"]=probeValid[i];if(probeValid[i])d["candidate_value"]=probeValues[i];else d["candidate_value"]=nullptr;d["unit"]=p.unit;String out;serializeJson(d,out);publish(topic("diagnostics/profile"),out.c_str(),false);return true;
 }
 // Read-only monitor: consumes existing profile cache, never sends CAN requests.
 void dpfMonitorJson(JsonObject root){
- root["firmware"]="2.3.11";root["auto_profile_armed"]=profileAutoArmed;root["experimental"]=true;root["profile_enabled"]=profileEnabled;root["identity_verified"]=profileVerified;
+ root["firmware"]="2.3.12";root["auto_profile_armed"]=profileAutoArmed;root["experimental"]=true;root["profile_enabled"]=profileEnabled;root["identity_verified"]=profileVerified;
  float delta; if(cachedPressure(0x7A,delta))root["differential_pressure"]=delta;else root["differential_pressure"]=nullptr;root["differential_pressure_unit"]="hPa";float ep;if(cachedPressure(0x73,ep))root["exhaust_pressure_b1_hpa"]=ep;else root["exhaust_pressure_b1_hpa"]=nullptr;egtJson(root.createNestedArray("exhaust_temperature"));root["regeneration_active"]=nullptr;
  auto rows=root.createNestedArray("parameters");
  for(size_t i=0;i<8;i++){
@@ -215,7 +256,7 @@ void dpfMonitorJson(JsonObject root){
 }
 void dpfMonitorPage(){
  if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");
- String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:12px;background:#eef2f6;color:#172335}article{background:white;border-radius:10px;padding:14px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}small{display:block;color:#526174}canvas{width:100%;height:220px;background:white}h2{font-size:24px}button{padding:10px}</style><a href="/">Home</a> | <a href="/dpf-service">Service report</a> | <a href="/api/dpf-monitor">JSON</a> | <a href="/api/dpf-standard">Standard OBD evidence</a> | <a href="/api/dpf-pressure">Pressure research JSON</a><h1>DPF Monitoring Center v2.3.11</h1><p>Candidate values only; compare with VCDS. This page never starts polling or sends diagnostic requests. Use the existing manual profile on the home page while parked.</p><p id="state">Waiting for cache</p><main id="cards"></main><h2>Soot trend (this browser tab)</h2><canvas id="trend" width="800" height="220"></canvas><p>Orange: calculated; teal: measured. Gaps are missing readings. No factory limits or verified regeneration state.</p><h2>EGT Bank 1 — standard OBD</h2><main id="egtCards"></main><canvas id="egtTrend" width="800" height="220"></canvas><p>Sensor positions unverified. Pressure and regeneration state not mapped.</p><script>
+ String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:12px;background:#eef2f6;color:#172335}article{background:white;border-radius:10px;padding:14px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}small{display:block;color:#526174}canvas{width:100%;height:220px;background:white}h2{font-size:24px}button{padding:10px}</style><a href="/">Home</a> | <a href="/dpf-service">Service report</a> | <a href="/api/dpf-monitor">JSON</a> | <a href="/api/dpf-standard">Standard OBD evidence</a> | <a href="/api/dpf-pressure">Pressure research JSON</a> | <a href="/sensor-research">Extended UDS research</a><h1>DPF Monitoring Center v2.3.12</h1><p>Candidate values only; compare with VCDS. This page never starts polling or sends diagnostic requests. Use the existing manual profile on the home page while parked.</p><p id="state">Waiting for cache</p><main id="cards"></main><h2>Soot trend (this browser tab)</h2><canvas id="trend" width="800" height="220"></canvas><p>Orange: calculated; teal: measured. Gaps are missing readings. No factory limits or verified regeneration state.</p><h2>EGT Bank 1 — standard OBD</h2><main id="egtCards"></main><canvas id="egtTrend" width="800" height="220"></canvas><p>Sensor positions unverified. Pressure and regeneration state not mapped.</p><script>
 const hist=[],seen=new Set(),egtHist=[];let busy=false,egtKey=null;
 function drawEgt(rows){const box=document.getElementById('egtCards');box.replaceChildren();for(const p of rows){const a=document.createElement('article');a.textContent=p.name+' : '+(p.valid?Number(p.value).toFixed(1)+' °C':'Unavailable');box.append(a);}const key=rows.map(p=>[p.valid,p.value,p.age_s===undefined?'':Math.round(Date.now()/1000)-p.age_s].join(':')).join('|');if(key!==egtKey){egtKey=key;egtHist.push(rows.map(p=>p.valid?p.value:null));if(egtHist.length>120)egtHist.shift();}
 const c=document.getElementById('egtTrend'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const vals=egtHist.flat().filter(Number.isFinite);if(!vals.length)return;const lo=Math.min(0,...vals),hi=Math.max(lo+1,...vals);x.fillStyle='#526174';x.fillText(hi.toFixed(0)+' °C',2,14);x.fillText(lo.toFixed(0)+' °C',2,205);for(let j=0;j<4;j++){x.strokeStyle=['#b45309','#0f766e','#2563eb','#9333ea'][j];x.beginPath();let prev=false;egtHist.forEach((p,i)=>{if(!Number.isFinite(p[j])){prev=false;return;}const a=48+i*740/Math.max(1,egtHist.length-1),b=200-180*(p[j]-lo)/(hi-lo);if(prev)x.lineTo(a,b);else x.moveTo(a,b);prev=true;});x.stroke();}}
@@ -234,7 +275,7 @@ void discovery(){
   d["name"]=labels[i];d["unique_id"]=String("vw_t6_")+p.name;d["state_topic"]=sensorTopic(i);
   d["availability_mode"]="all";auto a=d.createNestedArray("availability");a.createNestedObject()["topic"]=topic("status");a.createNestedObject()["topic"]=availTopic(i);
   if(p.unit[0])d["unit_of_measurement"]=p.unit;d["suggested_display_precision"]=p.precision;d["expire_after"]=max(30UL,(unsigned long)(p.interval/1000*3));d["state_class"]="measurement";
-  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.3.11";
+  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.3.12";
   char out[1024];serializeJson(d,out,sizeof(out));publish(String("homeassistant/sensor/vw_t6/")+p.name+"/config",out,true);
   publish(availTopic(i),valid[i]?"online":"offline",true);
   if(valid[i]){char v[32];snprintf(v,sizeof(v),"%.*f",(int)p.precision,values[i]);publish(sensorTopic(i),v);}
@@ -261,7 +302,7 @@ void startSession(){
  extNext=0;extAt=millis();memset(extValid,0,sizeof(extValid));lastEcuReply=millis();memset(pidCooling,0,sizeof(pidCooling));memset(masks,0,sizeof(masks));memset(supported,0,sizeof(supported));invalidate();if(!canOK){canOK=startCan(false);autoAttempted=true;reason="CAN start failed; local restart required";}
 }
 void status(JsonDocument& d){
- d["firmware"]="2.3.11";d["auto_profile_armed"]=profileAutoArmed;d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["advanced_busy"]=advancedBusy();d["service_session"]=sessionBusy();d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
+ d["firmware"]="2.3.12";d["auto_profile_armed"]=profileAutoArmed;d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["advanced_busy"]=advancedBusy();d["service_session"]=sessionBusy();d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
  d["retry_in_s"]=(!active&&autoEnabled&&!autoAttempted&&retryDelay>millis()-retrySince)?(retryDelay-(millis()-retrySince)+999)/1000:0;
  d["remaining_s"]=active&&!autoEnabled?(SESSION_MS-min(SESSION_MS,(uint32_t)(millis()-sessionStart)))/1000:0;
 }
@@ -276,7 +317,7 @@ void callback(char* t,byte* payload,unsigned int len){
  status(r);char out[1024];serializeJson(r,out,sizeof(out));publish(topic("adapter/response"),out);
 }
 void page(){
- String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.3.11</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.3.11</h1>)HTML";
+ String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.3.12</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.3.12</h1>)HTML";
  h+="<p>CAN: "+String(canOK?"OK":"OFF")+" | MQTT: "+String(mqtt.connected()?"online":"offline")+" | Mode: "+String(active?"ACTIVE":"LISTEN ONLY")+"</p><p>"+reason+"</p>";
  h+="<p>RX: "+String(stats.rx)+" | TX queued: "+String(stats.tx)+" | ECU replies: "+String(stats.responses)+" | Timeouts: "+String(stats.timeouts)+"</p>";
  h+="<p>AUTO: опрос после подключения Wi-Fi и MQTT, без таймера. Питание только при включённом зажигании. BOOT коротко — остановить/возобновить; 3 секунды — настройки Wi-Fi. После потери ответов ECU повтор через 30–120 секунд; после ошибки CAN требуется локальный перезапуск. Проблемный PID пропускается на 30 секунд.</p>";
@@ -297,6 +338,10 @@ void startWeb(){if(webRunning)return;static bool routes=false;if(routes){web.beg
  auto info=d.createNestedObject("pid_status");for(size_t i=0;i<paramCount;i++){auto item=info.createNestedObject(params[i].name);item["supported"]=supported[i];item["valid"]=valid[i];item["timeouts"]=pidTimeouts[i];item["cooldown_s"]=pidCooling[i]&&millis()-pidFailedAt[i]<PID_RETRY_MS?(PID_RETRY_MS-(millis()-pidFailedAt[i])+999)/1000:0;if(everMeasured[i]){item["last_value"]=values[i];item["raw"]=rawValues[i];if(params[i].pid==0x21)item["at_limit"]=rawValues[i]==65535;item["age_s"]=(millis()-measured[i])/1000;}else item["last_value"]=nullptr;}auto diag=d.createNestedObject("diagnostics");const char* keys[]={"vin_obd","stored_dtc","ecu_part_hex","ecu_software_hex","vin_uds"};for(int i=0;i<5;i++){if(extValid[i])diag[keys[i]]=extValues[i];else diag[keys[i]]=nullptr;}diag["enabled"]=extEnabled;if(boostValid)a["boost"]=boost;else a["boost"]=nullptr;String o;serializeJson(d,o);web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",o);});
  web.on("/profile-config",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");String h="<h2>Experimental profile settings</h2><p>Stop diagnostics before saving. Fixed read-only DID allowlist. Changes do not validate formulas.</p><form method='POST' action='/profile-config'><input type='hidden' name='token' value='"+token+"'><textarea name='profile' rows='30' cols='70'>"+exportProfileSettings()+"</textarea><br><button>Save profile</button></form><a href='/'>Back</a>";web.send(200,"text/html; charset=utf-8",h);});
  web.on("/profile-config",HTTP_POST,[](){if(!otaAuth()||web.arg("token")!=token||active||updating||rebootPending){web.send(403,"text/plain","Admin and stopped diagnostics required");return;}if(!parseProfileSettings(web.arg("profile"),true)){web.send(400,"text/plain","Invalid profile or NVS write failed");return;}stopProfile();redirect();});
+ web.on("/sensor-research",HTTP_GET,sensorResearchPage);
+ web.on("/sensor-research/report.json",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");web.sendHeader("Content-Disposition","attachment; filename=t6-sensor-research.json");String json;serializeJsonPretty(sensorResearchReport,json);web.send(200,"application/json",json);});
+ web.on("/sensor-research/start",HTTP_POST,[](){if(!otaAuth()||web.arg("token")!=token){web.send(403,"text/plain","Admin required");return;}if(sensorResearchRunning||!sensorResearchAllowed()){web.send(409,"text/plain","Active verified profile required");return;}uint32_t rpm=0,speed=0;if(!requestPid(0x0C,2,rpm)||!requestPid(0x0D,1,speed)||speed!=0||rpm>4400){web.send(409,"text/plain","Stationary engine off or idle required");return;}sensorResearchReport.clear();sensorResearchReport["schema"]="t6_sensor_research_v1";sensorResearchReport["firmware"]="2.3.12";sensorResearchReport["ecu_part"]="04L906056KG";sensorResearchReport["ecu_software"]="6168";sensorResearchReport["status"]="running";sensorResearchReport["mapping_verified"]=false;sensorResearchReport["session_transition_requested"]=false;sensorResearchReport["ash_adaptation_enabled"]=false;sensorResearchReport["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);sensorResearchReport["started_ms"]=millis();sensorResearchReport.createNestedArray("observations");sensorResearchCursor=0;sensorResearchStart=millis();sensorResearchAt=sensorResearchStart;sensorResearchRunning=true;web.sendHeader("Location","/sensor-research");web.send(303);});
+ web.on("/sensor-research/stop",HTTP_POST,[](){if(!otaAuth()||web.arg("token")!=token){web.send(403,"text/plain","Admin required");return;}cancelSensorResearch();web.sendHeader("Location","/sensor-research");web.send(303);});
  web.on("/api/dpf-pressure",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");DynamicJsonDocument d(4096);pressureEvidence(d.to<JsonObject>());String json;serializeJsonPretty(d,json);web.send(200,"application/json",json);});
  web.on("/api/dpf-standard",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");DynamicJsonDocument d(4096);standardDpfJson(d.to<JsonObject>());String json;serializeJsonPretty(d,json);web.send(200,"application/json",json);});
  web.on("/profile-auto",HTTP_POST,[](){if(!otaAuth()||web.arg("token")!=token){web.send(403,"text/plain","Admin required");return;}if(profileAutoArmed){stopProfile();redirect();return;}if(!CONFIRMED_IGNITION_SWITCHED_POWER||!active||!canOK||scanning||paused||updating||rebootPending||sessionBusy()||advancedBusy()||extEnabled||!mqtt.connected()||WiFi.status()!=WL_CONNECTED){web.send(409,"text/plain","Healthy active session and verified switched power required");return;}uint32_t rpm=0,speed=0;if(!requestPid(0x0C,2,rpm)||!requestPid(0x0D,1,speed)||speed!=0){web.send(409,"text/plain","Fresh stationary speed required");return;}stopProfile();profileAutoArmed=true;redirect();});
@@ -314,7 +359,7 @@ void button(){static bool down=false,wasActive=false;static uint32_t since=0;boo
  if(pressed&&down&&millis()-since>=3000){down=false;enterSetup();return;}
  if(!pressed&&down){down=false;if(!wasActive&&millis()-since>=50){if(ready()){autoAttempted=true;retryDelay=0;startSession();Serial.println("Local OBD start");}else Serial.println("BOOT start refused: CAN/WiFi/MQTT not ready");}}
 }
-void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.3.11");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
+void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.3.12");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
  WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.begin(network.ssid,network.wifiPassword);mqtt.setServer(network.host,network.port);mqtt.setBufferSize(2048);mqtt.setSocketTimeout(2);mqtt.setKeepAlive(10);mqtt.setCallback(callback);canOK=startCan(false);}
 void poll(uint32_t now){if(!active||now-lastPoll<400)return;lastPoll=now;
  if(scanning){uint32_t raw=0;
@@ -334,6 +379,7 @@ void poll(uint32_t now){if(!active||now-lastPoll<400)return;lastPoll=now;
  if(!profileEnabled&&profileAutoEligible(now))startProfileCache();
  if(profilePoll(now))return;
  if(standardDpfPoll(now))return;
+ if(sensorResearchPoll(now))return;
  for(size_t j=0;j<paramCount;j++){
   size_t i=cursor++%paramCount;auto& p=params[i];
   if(!supported[i]||(p.last&&now-p.last<p.interval))continue;

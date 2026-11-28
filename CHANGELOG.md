@@ -76,3 +76,7 @@
 ## v2.3.11
 - Add advertised-only PID73 and pressure decoder, correct PID7B length.
 - Cached pressure evidence and asynchronous operating context; collector support and tests.
+
+## v2.3.12
+- Eight sourced read-only candidate DIDs, guarded one-shot research and RAW/NRC export.
+- Collector compatibility; no new physical mappings or writes.
