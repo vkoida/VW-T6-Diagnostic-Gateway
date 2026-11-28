@@ -41,3 +41,6 @@ Monitor eight existing candidate readings, archive MQTT samples locally, correct
 
 ## v2.3.4
 Read-only identity and original Ash candidate research. Obtain exact OEM diagnostic dataset and approved service procedure before implementing authorization or any write. v2.4 full vehicle scan deferred.
+
+## v2.3.5
+Confirmed ECU dataset name; capture baseline and require actual OEM service documentation before implementing any adaptation. Dataset revision 004013 is an external lead only.

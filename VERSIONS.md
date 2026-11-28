@@ -32,3 +32,6 @@
 
 ## v2.3.4
 [v2.3.4-adaptation-research](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.4-adaptation-research) — [description](docs/versions/v2.3.4.md). Build and vehicle test pending.
+
+## v2.3.5
+[v2.3.5-adaptation-baseline](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.5-adaptation-baseline) — [notes](docs/versions/v2.3.5.md). CI and vehicle validation pending.

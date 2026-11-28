@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.3.5
+- Decode padded ECU identifiers, verify ASAM/hardware/supplier software and collect eight DPF baseline candidates.
+- Specific research preflight errors and identity decoder unit tests.
+- No new authorization or adaptation write support.
+
 ## v2.3.4
 - Separate read-only adaptation research report and UI, fixed standardized ECU identification reads, fresh original Ash candidate snapshot.
 - Security Access and adaptation writes remain unimplemented; no guessed DID or key.

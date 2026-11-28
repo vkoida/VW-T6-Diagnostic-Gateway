@@ -25,3 +25,6 @@ See [v2.3.3 notes](docs/versions/v2.3.3.md). Read-only cache dashboard `/dpf-mon
 
 ## v2.3.4 Adaptation Research
 Authenticated read-only identity and Ash candidate export at `/adaptation-research`. See [release notes](docs/versions/v2.3.4.md). No authorization or write capability.
+
+## v2.3.5
+[Verified identity and DPF baseline](docs/versions/v2.3.5.md); read-only preparation for documented service.

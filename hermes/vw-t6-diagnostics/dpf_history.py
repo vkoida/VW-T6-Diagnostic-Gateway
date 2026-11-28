@@ -16,7 +16,7 @@ def open_db(path):
     return db
 def parse(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
     name=d.get("name")
     if name not in DIDS or d.get("did")!=DIDS[name]: return None
     raw=d.get("response_hex","")
