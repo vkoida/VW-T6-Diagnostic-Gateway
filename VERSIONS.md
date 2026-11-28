@@ -65,3 +65,6 @@
 
 ## v2.4
 [Full Vehicle Scan](docs/versions/v2.4.md) — 16 fixed candidate UDS links, identity/DTC read-only, cached JSON and summary. Gateway installation list and KWP/TP2 support deferred.
+
+## Workshop KB v1.0 (integration branch)
+Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchanged. [Installation](docs/WORKSHOP-KB.md).
