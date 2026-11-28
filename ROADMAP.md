@@ -1,10 +1,25 @@
-# Roadmap
+# План дальнейшей разработки / Roadmap
 
-- Validate current firmware on stationary T6, confirm ignition-controlled supply and unpowered CAN loading.
-- Validate experimental DPF and DSG values against a reference diagnostic tool.
-- Extend read-only diagnostic mappings and supported ECUs.
-- Test Hermes installation and history access on Raspberry Pi.
-- Add persistent event history, notifications and trip analysis.
-- Improve authentication, OTA rollback/signatures and automated build checks.
+Номера ниже — целевые, не обещание готовности; новая версия получает собственную ветку только после появления исходников. Приоритет — корректная сервисная адаптация DPF после физической очистки, без экспериментальной записи.
 
-No arbitrary ECU writes or automatic vehicle wake-up.
+| Версия | Модуль | Критерий готовности |
+|---|---|---|
+| v2.0 | AUTO Diagnostic Gateway | CI прошёл; базовый режим, MQTT, OTA, UDS-профиль |
+| v2.1 | Advanced Diagnostics | CI и тест на стоянке; стандартные DTC, стоп-кадр, readiness, защищённый clear |
+| v2.2 | Diagnostic Session & Security Access | Документированные сессии и легитимная авторизация; корректная обработка отказов, без подбора ключей |
+| v2.3 | DPF Service Manager | Подтверждённый ECU-specific DID, формат и единицы ash, заводская процедура, резервное значение, запись только после подтверждения владельца и повторное чтение |
+| v2.4 | Full Vehicle Scan | Проверенные адреса/маршрутизация блоков, безопасное чтение идентификации и DTC |
+| v2.5 | Coding Manager | Чтение и резервирование кодировок, проверенные комфортные функции; запрет произвольной записи |
+| v2.6 | Adaptation Manager | Проверенные каналы, диапазоны, условия и журналирование |
+| v2.7 | Coding Studio + Hermes | Интерфейс Raspberry Pi, сравнение кодировок, анализ и история, Hermes только чтение |
+| v3.0 | Diagnostic platform | Надёжность, тестирование, документированная совместимость |
+
+## Параллельные задачи
+- Проверить питание по зажиганию, нагрузку CAN при выключенном адаптере и стабильность сети.
+- Сверить экспериментальные DPF/DSG значения с диагностическим инструментом; неизвестное не считать нулём.
+- Проверить Hermes и HA на Raspberry Pi; долговременный архив диагностических событий, затем уведомления и поездки.
+- Расширенные UDS snapshots/extended data после подтверждения ECU.
+- Улучшить аутентификацию, подписи OTA, откат, воспроизводимость сборок и тесты.
+
+## Правила перехода
+CI не заменяет тест на автомобиле. Сначала чтение на стоянке; операции изменения допускаются только по проверенной сервисной процедуре, с явным подтверждением владельца. DPF ash не сбрасывается при обычной регенерации. Не реализовывать обход авторизации, подбор ключей, произвольную запись или автоматическое пробуждение автомобиля.

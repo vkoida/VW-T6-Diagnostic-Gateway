@@ -1,0 +1,16 @@
+# Каталог версий / Version catalog
+
+Каждая версия прошивки хранится в отдельной ветке с полным набором исходников, PlatformIO-конфигурацией, совместимыми скриптами Hermes, документацией и CI. Ссылки на SHA фиксируют точный исходный код, даже если документация в ветке впоследствии дополнена.
+
+| Версия | Ветка | Исходный коммит | Hermes | Сборка | Проверка на автомобиле |
+|---|---|---|---|---|---|
+| v2.0 AUTO | [v2.0-auto](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.0-auto) | [3d0b7ca](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/commit/3d0b7cadfbe3c471fe0dbe4e376bc9d62bbeac0a) | v1.1 | [CI success](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/actions/runs/46081319136) | Базовая телеметрия подтверждалась на более ранних версиях; полный тест именно этого коммита не задокументирован |
+| v2.1 Advanced Diagnostics | [v2.1-advanced-diagnostics](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.1-advanced-diagnostics) | [1eb8809](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/commit/1eb88096f06413893c76156743ebb1dc5833aa11) | v1.2 | [CI run](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/actions/runs/46142818925), проверяйте итог | Не подтверждена |
+
+## Описания
+- [v2.0 AUTO](docs/versions/v2.0.md)
+- [v2.1 Advanced Diagnostics](docs/versions/v2.1.md)
+- [План развития](ROADMAP.md)
+- [Правила выпуска и компиляции](docs/VERSIONING.md)
+
+Версии 1.x из прежних архивов пока не импортированы в этот GitHub-репозиторий. Не считать их доступными ветками.
