@@ -15,3 +15,6 @@ constexpr ScanTarget scanTargets[]={
 constexpr size_t SCAN_TARGET_COUNT=sizeof(scanTargets)/sizeof(scanTargets[0]);
 inline bool scanDtcLayout(const uint8_t* p,size_t n){return p&&n>=3&&p[0]==0x59&&p[1]==2&&(n-3)%4==0;}
 inline bool scanIdentityLayout(const uint8_t* p,size_t n,uint16_t did){return p&&n>=4&&p[0]==0x62&&p[1]==(did>>8)&&p[2]==(did&255);}
+
+inline uint8_t scanSupportedStatus(uint8_t status,uint8_t availability){return status&availability;}
+inline bool scanFaultEvidence(uint8_t status,uint8_t availability){return (scanSupportedStatus(status,availability)&0x2F)!=0;}

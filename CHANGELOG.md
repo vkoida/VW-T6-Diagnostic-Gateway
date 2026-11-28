@@ -93,3 +93,6 @@
 
 ## Workshop KB v1.0 (integration branch)
 Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchanged. [Installation](docs/WORKSHOP-KB.md).
+
+## v2.4.1
+[Transport & DTC Reliability](docs/versions/v2.4.1.md) — pending wait, response filtering, physical stationary checks, ASAM read, DTC mask and offline analysis. Workshop KB retained.

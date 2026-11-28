@@ -34,4 +34,6 @@ bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len);
 
 bool readSensorResearch(uint16_t did,uint8_t* out,size_t& len);
 
-bool readVehicleScan(size_t target,uint8_t kind,uint8_t* out,size_t& len);
+struct ScanTransportInfo {uint16_t pending=0,ignored=0;bool pending_timeout=false,oversize=false;};
+bool readVehicleScan(size_t target,uint8_t kind,uint8_t* out,size_t& len,ScanTransportInfo& info);
+bool scanPhysicalStationary();
