@@ -28,3 +28,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.5
 [Verified identity and DPF baseline](docs/versions/v2.3.5.md); read-only preparation for documented service.
+
+## v2.3.6
+[DPF Service Preparation](docs/versions/v2.3.6.md): browser-local maintenance worksheet at `/dpf-worksheet`, diagnostic snapshot comparison, export. No new ECU write capability.

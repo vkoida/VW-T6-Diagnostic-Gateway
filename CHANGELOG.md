@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3.6
+- Local service worksheet for measured cleaning results and proposed Ash value, JSON export and before/after comparison.
+- Preserve v2.3.5 diagnostic baseline and identity checks. No new authorization or write.
+
 ## v2.3.5
 - Decode padded ECU identifiers, verify ASAM/hardware/supplier software and collect eight DPF baseline candidates.
 - Specific research preflight errors and identity decoder unit tests.

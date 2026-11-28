@@ -44,3 +44,6 @@ Read-only identity and original Ash candidate research. Obtain exact OEM diagnos
 
 ## v2.3.5
 Confirmed ECU dataset name; capture baseline and require actual OEM service documentation before implementing any adaptation. Dataset revision 004013 is an external lead only.
+
+## v2.3.6
+Record actual cleaning measurements and compare diagnostic snapshots. Actual adaptation remains blocked by missing OEM procedure and exact diagnostic description. Full scan deferred.
