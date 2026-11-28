@@ -11,7 +11,7 @@ def decode(v):
     except ValueError: return v
 def snapshot(c,seconds):
     import paho.mqtt.client as mqtt
-    data={}; errors=[]; live=set()
+    data={}; errors=[]; live=set(); advanced={}
     client=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     user=setting(c,'MQTT_USER'); pw=setting(c,'MQTT_PASSWORD')
     if user: client.username_pw_set(user,pw)
@@ -21,7 +21,10 @@ def snapshot(c,seconds):
     def message(cl,u,m):
         key=m.topic[len(BASE):]; v=decode(m.payload.decode(errors='replace'))
         if key.startswith(('telemetry/','diagnostics/','adapter/')) and m.retain:return
-        if key=='diagnostics/profile':
+        if key.startswith('diagnostics/') and isinstance(v,dict) and 'report_id' in v and 'section' in v:
+            rid=v['report_id']; phase=v.get('phase','unknown'); section=v['section']
+            advanced.setdefault(rid,{})[phase+'/'+section]=v
+        elif key=='diagnostics/profile':
             if isinstance(v,dict) and 'name' in v: data.setdefault(key,{})[v['name']]=v
         else: data[key]=v
         if not m.retain: live.add(key)
@@ -34,7 +37,7 @@ def snapshot(c,seconds):
     finally: client.disconnect()
     online=data.get('status')=='online' and 'adapter/status' in live and not errors
     values={k.split('/',1)[1]:v for k,v in data.items() if k.startswith('telemetry/') and online and data.get('availability/'+k.split('/',1)[1])=='online'}
-    return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'adapter_live':online,'broker_status':data.get('status'),'adapter':data.get('adapter/status') if online else None,'telemetry':values,'identity':data.get('diagnostics/identity') if online else None,'experimental_profile':data.get('diagnostics/profile',{}) if online else {},'errors':errors,'note':'Only non-retained readings received during this capture; identity/profile may require manual read on stationary vehicle. Experimental values unverified.'}
+    return {'observed_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'adapter_live':online,'broker_status':data.get('status'),'adapter':data.get('adapter/status') if online else None,'telemetry':values,'identity':data.get('diagnostics/identity') if online else None,'experimental_profile':data.get('diagnostics/profile',{}) if online else {},'advanced_reports':advanced,'advanced_note':'Events observed during this capture only; reports can be partial. Check report_id, phase, section status and report_state. No new CAN request is sent.','errors':errors,'note':'Only non-retained readings received during this capture; identity/profile may require manual read on stationary vehicle. Experimental values unverified.'}
 def ha(c,path):
     token=setting(c,'HA_TOKEN'); url=setting(c,'HA_URL','http://192.168.0.10:8123')
     if not token: raise ValueError('HA_TOKEN not configured')
@@ -56,11 +59,18 @@ def history(c,entity,hours):
     vals=[r['value'] for r in samples]
     return {'entity':entity,'hours':hours,'count':len(vals),'min':min(vals) if vals else None,'max':max(vals) if vals else None,'first':samples[0] if samples else None,'last':samples[-1] if samples else None,'samples':samples[-200:],'note':'State changes, not uniformly sampled; unavailable states omitted.'}
 def main():
-    p=argparse.ArgumentParser();p.add_argument('command',choices=['status','telemetry','dtc','dpf','report','entities','history']);p.add_argument('--seconds',type=int,default=12);p.add_argument('--entity');p.add_argument('--hours',type=int,default=24);a=p.parse_args();c=config()
+    p=argparse.ArgumentParser();p.add_argument('command',choices=['status','telemetry','dtc','dpf','report','entities','history','diagnostics','freeze_frame','readiness']);p.add_argument('--seconds',type=int,default=12);p.add_argument('--entity');p.add_argument('--save',help='Save observed JSON to a new local file; never overwrite');p.add_argument('--hours',type=int,default=24);a=p.parse_args();c=config()
     if a.command=='entities': return entities(c)
     if a.command=='history': return history(c,a.entity,max(1,min(168,a.hours)))
     r=snapshot(c,max(6,min(60,a.seconds)))
-    if a.command=='dtc': return {'adapter_live':r['adapter_live'],'identity':r['identity'],'note':r['note']}
+    if a.command in ('diagnostics','freeze_frame','readiness','dtc'):
+        wanted={'freeze_frame':lambda s:s.startswith('freeze_'),'readiness':lambda s:s=='readiness','dtc':lambda s:s in ('stored','pending','permanent','clear_result')}
+        pred=wanted.get(a.command,lambda s:True)
+        result={'observed_at':r['observed_at'],'adapter_live':r['adapter_live'],'identity':r['identity'] if a.command=='dtc' else None,'reports':{rid:{key:event for key,event in events.items() if pred(event['section']) or event['section']=='report_state'} for rid,events in r['advanced_reports'].items()},'note':r['advanced_note']}
+        if a.save:
+            fd=os.open(a.save,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,'w') as stream: json.dump(result,stream,ensure_ascii=False,indent=2)
+        return result
     if a.command=='dpf': return {'adapter_live':r['adapter_live'],'telemetry':{k:v for k,v in r['telemetry'].items() if k.startswith('experimental_')},'raw':r['experimental_profile'],'note':r['note']}
     return r
 if __name__=='__main__':

@@ -10,6 +10,7 @@
 #include "config.h"
 #include "obd.h"
 #include "network_config.h"
+#include "advanced_diagnostics.h"
 WiFiClient net; PubSubClient mqtt(net); WebServer web(80);
 const char* base="vehicle/t6/";
 bool active=false,canOK=false,paused=false,configured=false,setupRequested=false,webRunning=false;
@@ -102,7 +103,7 @@ void discovery(){
   d["name"]=labels[i];d["unique_id"]=String("vw_t6_")+p.name;d["state_topic"]=sensorTopic(i);
   d["availability_mode"]="all";auto a=d.createNestedArray("availability");a.createNestedObject()["topic"]=topic("status");a.createNestedObject()["topic"]=availTopic(i);
   if(p.unit[0])d["unit_of_measurement"]=p.unit;d["suggested_display_precision"]=p.precision;d["expire_after"]=max(30UL,(unsigned long)(p.interval/1000*3));d["state_class"]="measurement";
-  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.0";
+  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.1";
   char out[1024];serializeJson(d,out,sizeof(out));publish(String("homeassistant/sensor/vw_t6/")+p.name+"/config",out,true);
   publish(availTopic(i),valid[i]?"online":"offline",true);
   if(valid[i]){char v[32];snprintf(v,sizeof(v),"%.*f",(int)p.precision,values[i]);publish(sensorTopic(i),v);}
@@ -110,6 +111,7 @@ void discovery(){
 }
 void invalidate(){boostValid=false;if(mqtt.connected())publish(topic("availability/boost"),"offline",true);for(size_t i=0;i<paramCount;i++){valid[i]=false;if(mqtt.connected())publish(availTopic(i),"offline",true);}}
 void stopSession(const char* why){
+ advancedCancel();
  stopProfile();active=false;scanning=false;armed=false;extEnabled=false;reason=why;sampleCan();stopCan();canOK=startCan(false);invalidate();
 }
 void retrySession(const char* why){
@@ -121,11 +123,12 @@ void retrySession(const char* why){
  if(autoEnabled&&canOK&&!paused){autoAttempted=false;retrySince=millis();retryDelay=retryDelay?min(120000UL,(unsigned long)retryDelay*2):30000UL;}
 }
 void startSession(){
+ advancedCancel();
  stopProfile(); armed=false;stopCan();canOK=startCan(true);active=canOK;paused=false;sessionStart=millis();lastPoll=sessionStart;cursor=0;scanPage=0;failures=0;scanning=active;reason=active?"PID discovery":"CAN start failed";
  extNext=0;extAt=millis();memset(extValid,0,sizeof(extValid));lastEcuReply=millis();memset(pidCooling,0,sizeof(pidCooling));memset(masks,0,sizeof(masks));memset(supported,0,sizeof(supported));invalidate();if(!canOK){canOK=startCan(false);autoAttempted=true;reason="CAN start failed; local restart required";}
 }
 void status(JsonDocument& d){
- d["firmware"]="2.0";d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
+ d["firmware"]="2.1";d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["advanced_busy"]=advancedBusy();d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
  d["retry_in_s"]=(!active&&autoEnabled&&!autoAttempted&&retryDelay>millis()-retrySince)?(retryDelay-(millis()-retrySince)+999)/1000:0;
  d["remaining_s"]=active&&!autoEnabled?(SESSION_MS-min(SESSION_MS,(uint32_t)(millis()-sessionStart)))/1000:0;
 }
@@ -140,11 +143,11 @@ void callback(char* t,byte* payload,unsigned int len){
  status(r);char out[1024];serializeJson(r,out,sizeof(out));publish(topic("adapter/response"),out);
 }
 void page(){
- String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.0</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.0</h1>)HTML";
+ String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.1</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.1</h1>)HTML";
  h+="<p>CAN: "+String(canOK?"OK":"OFF")+" | MQTT: "+String(mqtt.connected()?"online":"offline")+" | Mode: "+String(active?"ACTIVE":"LISTEN ONLY")+"</p><p>"+reason+"</p>";
  h+="<p>RX: "+String(stats.rx)+" | TX queued: "+String(stats.tx)+" | ECU replies: "+String(stats.responses)+" | Timeouts: "+String(stats.timeouts)+"</p>";
  h+="<p>AUTO: опрос после подключения Wi-Fi и MQTT, без таймера. Питание только при включённом зажигании. BOOT коротко — остановить/возобновить; 3 секунды — настройки Wi-Fi. После потери ответов ECU повтор через 30–120 секунд; после ошибки CAN требуется локальный перезапуск. Проблемный PID пропускается на 30 секунд.</p>";
- h+="<form method='post' action='/stop'><input type='hidden' name='token' value='"+token+"'><button>Stop</button></form><p><a href='/'>Обновить</a> | <a href='/api/status'>JSON status</a> | <a href='/ota'>OTA update</a></p><table>";
+ h+="<form method='post' action='/stop'><input type='hidden' name='token' value='"+token+"'><button>Stop</button></form><p><a href='/'>Обновить</a> | <a href='/api/status'>JSON status</a> | <a href='/ota'>OTA update</a> | <a href='/diagnostics'>Advanced diagnostics</a></p><table>";
  for(size_t i=0;i<paramCount;i++){h+="<tr><td>"+String(params[i].name)+"</td><td>"+(valid[i]?String(values[i],(unsigned int)params[i].precision)+" "+params[i].unit:(scanning?String("checking"):supported[i]?String("no data"):String("not confirmed")))+"</td></tr>";}h+="</table><h2>Diagnostics</h2><p>Boost: "+(boostValid?String(boost,0U)+" kPa":String("no data"))+"</p>";
  h+="<form method='post' action='/extended'><input type='hidden' name='token' value='"+token+"'><button>"+String(extEnabled?"Disable extended reads":"Read DTC / ECU identity")+"</button></form><p>Stationary vehicle only. Optional read-only test.</p><table>";
  const char* names[]={"VIN OBD","Stored DTC","ECU part (hex)","ECU software (hex)","VIN UDS"};for(int i=0;i<5;i++)h+="<tr><td>"+String(names[i])+"</td><td>"+(extValid[i]?extValues[i]:String("not confirmed"))+"</td></tr>";
@@ -153,12 +156,13 @@ void page(){
 }
 void redirect(){web.sendHeader("Location","/");web.send(303,"text/plain","");}
 void startWeb(){if(webRunning)return;static bool routes=false;if(routes){web.begin();webRunning=true;return;}routes=true;token=String(esp_random(),HEX)+String(esp_random(),HEX);
+ advancedRoutes();
  web.on("/",HTTP_GET,page);web.on("/api/status",HTTP_GET,[](){DynamicJsonDocument d(24576);status(d);profileJson(d.createNestedObject("cxha_profile"));auto a=d.createNestedObject("values");for(size_t i=0;i<paramCount;i++){if(valid[i])a[params[i].name]=values[i];else a[params[i].name]=nullptr;}
  auto info=d.createNestedObject("pid_status");for(size_t i=0;i<paramCount;i++){auto item=info.createNestedObject(params[i].name);item["supported"]=supported[i];item["valid"]=valid[i];item["timeouts"]=pidTimeouts[i];item["cooldown_s"]=pidCooling[i]&&millis()-pidFailedAt[i]<PID_RETRY_MS?(PID_RETRY_MS-(millis()-pidFailedAt[i])+999)/1000:0;if(everMeasured[i]){item["last_value"]=values[i];item["raw"]=rawValues[i];if(params[i].pid==0x21)item["at_limit"]=rawValues[i]==65535;item["age_s"]=(millis()-measured[i])/1000;}else item["last_value"]=nullptr;}auto diag=d.createNestedObject("diagnostics");const char* keys[]={"vin_obd","stored_dtc","ecu_part_hex","ecu_software_hex","vin_uds"};for(int i=0;i<5;i++){if(extValid[i])diag[keys[i]]=extValues[i];else diag[keys[i]]=nullptr;}diag["enabled"]=extEnabled;if(boostValid)a["boost"]=boost;else a["boost"]=nullptr;String o;serializeJson(d,o);web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",o);});
  web.on("/profile-config",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");String h="<h2>Experimental profile settings</h2><p>Stop diagnostics before saving. Fixed read-only DID allowlist. Changes do not validate formulas.</p><form method='POST' action='/profile-config'><input type='hidden' name='token' value='"+token+"'><textarea name='profile' rows='30' cols='70'>"+exportProfileSettings()+"</textarea><br><button>Save profile</button></form><a href='/'>Back</a>";web.send(200,"text/html; charset=utf-8",h);});
  web.on("/profile-config",HTTP_POST,[](){if(!otaAuth()||web.arg("token")!=token||active||updating||rebootPending){web.send(403,"text/plain","Admin and stopped diagnostics required");return;}if(!parseProfileSettings(web.arg("profile"),true)){web.send(400,"text/plain","Invalid profile or NVS write failed");return;}stopProfile();redirect();});
- web.on("/profile",HTTP_POST,[](){if(web.arg("token")!=token||!active||updating||scanning||!otaAuth()){web.send(403,"text/plain","Active session and admin login required");return;}if(profileEnabled)stopProfile();else{profileEnabled=true;profileVerified=false;profileIdentityStep=0;profileAt=millis();probeCursor=0;memset(probeSeen,0,sizeof(probeSeen));}redirect();});
- web.on("/extended",HTTP_POST,[](){if(web.arg("token")!=token||!active||updating||scanning||!otaAuth()){web.send(403,"text/plain","Active session and admin login required; visit /ota to authenticate");return;}extEnabled=!extEnabled;extNext=0;extAt=millis();memset(extValid,0,sizeof(extValid));redirect();});
+ web.on("/profile",HTTP_POST,[](){if(advancedBusy()||web.arg("token")!=token||!active||updating||scanning||!otaAuth()){web.send(403,"text/plain","Active session and admin login required");return;}if(profileEnabled)stopProfile();else{profileEnabled=true;profileVerified=false;profileIdentityStep=0;profileAt=millis();probeCursor=0;memset(probeSeen,0,sizeof(probeSeen));}redirect();});
+ web.on("/extended",HTTP_POST,[](){if(advancedBusy()||web.arg("token")!=token||!active||updating||scanning||!otaAuth()){web.send(403,"text/plain","Active session and admin login required; visit /ota to authenticate");return;}extEnabled=!extEnabled;extNext=0;extAt=millis();memset(extValid,0,sizeof(extValid));redirect();});
  web.on("/start",HTTP_POST,[](){web.send(403,"text/plain","Use short BOOT press to start locally");});
  web.on("/ota",HTTP_GET,[](){if(!otaAuth()){web.requestAuthentication();return;}web.sendHeader("Cache-Control","no-store");web.send(200,"text/html", "<h2>T6 OTA</h2><p>Stop vehicle. Use stable power. Select firmware.bin only.</p><form method='POST' enctype='multipart/form-data' action='/ota?token="+token+"'><input type='file' name='firmware' required><button>Update</button></form>");});
  web.on("/ota",HTTP_POST,[](){if(!otaAuth()||!otaAuthorized||web.arg("token")!=token){web.send(403,"text/plain","Unauthorized");return;}if(!otaOK){updating=false;web.send(500,"text/plain","Update failed; reboot if needed");return;}web.send(200,"text/plain","Update written; restarting");rebootPending=true;rebootAt=millis();},[](){HTTPUpload& u=web.upload();if(u.status==UPLOAD_FILE_START){otaOK=false;otaAuthorized=otaAuth()&&web.arg("token")==token&&!updating&&!rebootPending;if(!otaAuthorized)return;updating=true;autoAttempted=true;stopSession("OTA");stopCan();canOK=false;otaOK=Update.begin(UPDATE_SIZE_UNKNOWN,U_FLASH);}else if(u.status==UPLOAD_FILE_WRITE){if(otaAuthorized&&otaOK&&Update.write(u.buf,u.currentSize)!=u.currentSize){otaOK=false;Update.abort();}}else if(u.status==UPLOAD_FILE_END){if(otaAuthorized&&otaOK){otaOK=Update.end(true);if(!otaOK)Update.abort();else{rebootPending=true;rebootAt=millis();}}if(otaAuthorized&&!otaOK){updating=false;canOK=startCan(false);}}else if(u.status==UPLOAD_FILE_ABORTED){if(otaAuthorized){Update.abort();updating=false;otaOK=false;canOK=startCan(false);}otaAuthorized=false;}});
@@ -171,7 +175,7 @@ void button(){static bool down=false,wasActive=false;static uint32_t since=0;boo
  if(pressed&&down&&millis()-since>=3000){down=false;enterSetup();return;}
  if(!pressed&&down){down=false;if(!wasActive&&millis()-since>=50){if(ready()){autoAttempted=true;retryDelay=0;startSession();Serial.println("Local OBD start");}else Serial.println("BOOT start refused: CAN/WiFi/MQTT not ready");}}
 }
-void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.0");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
+void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.1");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
  WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.begin(network.ssid,network.wifiPassword);mqtt.setServer(network.host,network.port);mqtt.setBufferSize(2048);mqtt.setSocketTimeout(2);mqtt.setKeepAlive(10);mqtt.setCallback(callback);canOK=startCan(false);}
 void poll(uint32_t now){if(!active||now-lastPoll<400)return;lastPoll=now;
  if(scanning){uint32_t raw=0;
@@ -185,6 +189,7 @@ void poll(uint32_t now){if(!active||now-lastPoll<400)return;lastPoll=now;
   }
   scanning=false;reason="Polling supported PIDs";bool any=false;for(size_t i=0;i<paramCount;i++){uint8_t p=params[i].pid;uint8_t page=(p-1)/32;uint8_t bit=31-((p-1)%32);supported[i]=page<=scanPage&&((masks[page]>>bit)&1);any|=supported[i];params[i].last=0;}if(!any)retrySession("No supported configured PIDs");else {discovery();if(supported[4]&&supported[11])boostDiscovery();}return;}
  if(millis()-lastEcuReply>=ECU_SILENCE_MS){retrySession("ECU silent; retry scheduled");return;}
+ if(advancedPoll(now))return;
  if(extEnabled&&extNext<5&&now-extAt>=3000){extAt=now;uint8_t i=extNext++;extValid[i]=readExtended(i,extValues[i]);if(extValid[i])lastEcuReply=millis();DynamicJsonDocument d(2048);const char* keys[]={"vin_obd","stored_dtc","ecu_part_hex","ecu_software_hex","vin_uds"};for(int j=0;j<5;j++){if(extValid[j])d[keys[j]]=extValues[j];else d[keys[j]]=nullptr;}String out;serializeJson(d,out);publish(topic("diagnostics/identity"),out.c_str(),false);if(extNext==5)extEnabled=false;return;}
  if(profilePoll(now))return;
  for(size_t j=0;j<paramCount;j++){

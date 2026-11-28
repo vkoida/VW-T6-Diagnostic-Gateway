@@ -1,7 +1,8 @@
 # VW T6 Diagnostic Gateway
 
-Firmware v2.0 AUTO for LILYGO T-2CAN-FD (ESP32-S3), classic CAN B at 500 kbit/s, plus read-only Hermes vehicle skill v1.1 and Home Assistant MQTT discovery.
+Firmware v2.1 Advanced Diagnostics AUTO for LILYGO T-2CAN-FD (ESP32-S3), classic CAN B at 500 kbit/s, plus read-only Hermes vehicle skill v1.2 and Home Assistant MQTT discovery.
 
+- [Advanced diagnostics v2.1](docs/ADVANCED_DIAGNOSTICS.md)
 - [Firmware documentation](docs/FIRMWARE.md)
 - [Hermes / Home Assistant installation](docs/INTEGRATION.md)
 - [Roadmap](ROADMAP.md)
@@ -11,4 +12,4 @@ Build locally: `cd firmware && pio run -e t6`. OTA file: `firmware/.pio/build/t6
 
 Hermes uses MQTT subscriptions and optional Home Assistant history GET requests; no vehicle commands. Configure credentials locally from the example file. Keep this repository private; firmware retains the original default setup AP password, and local HTTP/MQTT security limitations apply.
 
-The imported firmware and integration have not been built or tested against hardware in this repository.
+v2.0 compiled in CI; v2.1 requires its own CI result and stationary hardware verification. No UDS coding, ash adaptation or all-module clear.

@@ -63,7 +63,7 @@ bool requestPid(uint8_t pid,uint8_t bytes,uint32_t& raw){
 }
 bool readPid(const Parameter& p,float& value,uint32_t* rawOut){uint32_t raw;if(!requestPid(p.pid,p.bytes,raw))return false;if(rawOut)*rawOut=raw;if(p.pid==1)value=!strcmp(p.name,"mil")?((raw>>31)&1):((raw>>24)&127);else value=raw*p.scale+p.offset;return true;}
 // Bounded ISO-TP receiver, classic CAN, normal 11-bit addressing.
-// Only fixed read-only services are exposed; no arbitrary CAN transmission.
+// Fixed allowlisted services only; service 04 is isolated behind the local service UI.
 static bool sendDiag(const uint8_t* data, uint8_t n, uint16_t tx=0x7E0){
  twai_status_info_t s={}; if(!running||!transmitting||n>8||twai_get_status_info(&s)!=ESP_OK||s.state!=TWAI_STATE_RUNNING||s.tx_error_counter>=32||s.rx_error_counter>=32||s.bus_error_count)return false;
  twai_message_t m={};m.identifier=tx;m.data_length_code=8;m.ss=1;memcpy(m.data,data,n);
@@ -103,4 +103,25 @@ bool readProfileDid(uint16_t did, String& hex, uint32_t& raw, uint8_t& bytes){
  for(size_t i=0;i<n;i++){char b[3];snprintf(b,sizeof(b),"%02X",data[i]);hex+=b;}
  if(n<4||n>7||data[0]!=0x62||data[1]!=req[1]||data[2]!=req[2])return false;
  bytes=n-3;for(size_t i=3;i<n;i++)raw=(raw<<8)|data[i];stats.responses++;return true;
+}
+
+bool readAdvancedObd(uint8_t service,uint8_t pid,uint8_t* out,size_t& len){
+ len=0;uint8_t req[3]={service,pid,0};uint8_t n=1;
+ switch(service){
+  case 0x03:case 0x07:case 0x0A:if(pid)return false;break;
+  case 0x01:if(pid!=0x01&&pid!=0x0C&&pid!=0x0D&&pid!=0x42)return false;n=2;break;
+  case 0x02:
+   switch(pid){case 0x00:case 0x02:case 0x04:case 0x05:case 0x0B:case 0x0C:case 0x0D:case 0x0F:case 0x10:case 0x11:case 0x1F:case 0x20:case 0x33:case 0x40:case 0x42:case 0x46:case 0x5C:break;default:return false;}
+   n=3;break;
+  default:return false;
+ }
+ bool ok=exchange(req,n,out,len);
+ if(ok&&len&&out[0]==service+0x40)stats.responses++;
+ return ok;
+}
+bool clearEngineDtc(uint8_t* out,size_t& len){
+ len=0;if(!ENABLE_ENGINE_DTC_CLEAR)return false;
+ const uint8_t req[]={0x04};bool ok=exchange(req,1,out,len);
+ if(ok&&len==1&&out[0]==0x44)stats.responses++;
+ return ok;
 }

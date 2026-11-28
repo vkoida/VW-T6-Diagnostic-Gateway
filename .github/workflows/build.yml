@@ -18,6 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install platformio
+      - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/diagnostic_codec_test.cpp -o /tmp/t6-codec-test && /tmp/t6-codec-test
       - run: pio run -d firmware -e t6
       - uses: actions/upload-artifact@v4
         with:

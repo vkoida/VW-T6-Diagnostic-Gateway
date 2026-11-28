@@ -1,5 +1,12 @@
 # Changelog
 
+## Firmware v2.1 / Hermes skill v1.2
+- Engine OBD-II stored, pending and permanent DTC, freeze frame 0, diesel/spark readiness.
+- Authenticated web report, JSON/CSV export, MQTT events grouped by report ID.
+- One-shot, guarded engine DTC clear after repair with pre-clear report and read-only verification.
+- Read-only Hermes event capture; no remote clear or automatic storage daemon.
+- Codec tests in CI. UDS snapshots, Security Access, DPF ash adaptation deferred.
+
 ## Firmware v2.0 AUTO
 - Ignition-switched operation; 8-second startup delay.
 - Configurable, fixed experimental UDS profile with NVS persistence.
