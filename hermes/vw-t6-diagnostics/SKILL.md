@@ -47,3 +47,6 @@ Owner-maintained scan archive: `python3 scan_archive.py catalog`, `python3 scan_
 
 ## Firmware v2.4.3
 Catalog has 10 observed modules including 55. Owner may select one known module in /vehicle-scan for F191 hardware and F18A supplier ID candidates in addition to existing reads. Host service t6-scan-collector fetches cached completed reports only. Agent must not start/stop collector or scans, access admin credentials, or issue vehicle commands. Read local archive with scan_archive.py list/compare/catalog; individual scans are not whole-vehicle health reports. Hardware and supplier meanings remain candidate until verified. No coding or DTC snapshots added.
+
+## Integration v2.4.4 — Vehicle Health
+Read-only: `python3 /opt/data/skills/vw-t6-diagnostics/vehicle_health.py`. Merges archived full and individual reports by file mtime, not ECU time. Stale after 24h; no matching DTC is not healthy guarantee. Unsupported flags unknown. No-response is historical only. For repair information use workshop_kb.py search/page; do not infer OEM DTC meaning. Agent must never run health_mqtt.py or publish MQTT, operate collectors or initiate diagnostics. Host service publishes archive-derived health only.

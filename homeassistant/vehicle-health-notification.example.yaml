@@ -1,0 +1,15 @@
+# Optional: add as automation; replace entity ID and choose notification action.
+# Triggers on count increase, not initial archive import or every new DTC.
+alias: VW T6 archived DTC changes increased
+triggers:
+  - trigger: state
+    entity_id: sensor.vw_t6_vehicle_health_dtc_change_history
+conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.to_state is not none and is_number(trigger.from_state.state) and is_number(trigger.to_state.state) and trigger.to_state.state | int > trigger.from_state.state | int }}"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: VW T6 diagnostic archive changed
+      message: Review archived DTC changes (may include disappeared records).
+mode: single

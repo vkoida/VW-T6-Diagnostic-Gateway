@@ -20,7 +20,9 @@
       "software": "5301",
       "asam": "EV_TCMDQ500021",
       "tx": 2017,
-      "rx": 2025
+      "rx": 2025,
+      "hardware": "0BH927711G",
+      "hardware_source_report": "ae30be5b-2068ae39"
     },
     {
       "address": "03",

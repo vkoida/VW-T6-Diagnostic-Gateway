@@ -1,0 +1,24 @@
+title: VW T6 Health
+path: vw-t6-health
+cards:
+  - type: entities
+    title: Archived diagnostic health (not live)
+    entities:
+      - sensor.vw_t6_vehicle_health_ecu_with_dtc_evidence
+      - sensor.vw_t6_vehicle_health_ecu_without_matching_dtc
+      - sensor.vw_t6_vehicle_health_ecu_unknown
+      - sensor.vw_t6_vehicle_health_ecu_stale_or_unchecked
+      - sensor.vw_t6_vehicle_health_dtc_change_history
+  - type: entities
+    title: Last observed ECU states
+    entities:
+      - sensor.vw_t6_vehicle_health_ecu_01_engine
+      - sensor.vw_t6_vehicle_health_ecu_02_dsg_dq500
+      - sensor.vw_t6_vehicle_health_ecu_03_abs
+      - sensor.vw_t6_vehicle_health_ecu_08_hvac
+      - sensor.vw_t6_vehicle_health_ecu_10_parking_aid
+      - sensor.vw_t6_vehicle_health_ecu_13_acc
+      - sensor.vw_t6_vehicle_health_ecu_15_airbag
+      - sensor.vw_t6_vehicle_health_ecu_17_instruments
+      - sensor.vw_t6_vehicle_health_ecu_18_auxiliary_heater
+      - sensor.vw_t6_vehicle_health_ecu_55_headlight_regulation
