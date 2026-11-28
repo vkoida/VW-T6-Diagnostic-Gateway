@@ -19,3 +19,6 @@ Build locally: `cd firmware && pio run -e t6`. OTA file: `firmware/.pio/build/t6
 Hermes uses MQTT subscriptions and optional Home Assistant history GET requests; no vehicle commands. Configure credentials locally from the example file. Keep this repository private; firmware retains the original default setup AP password, and local HTTP/MQTT security limitations apply.
 
 v2.0 compiled in CI; v2.1 requires its own CI result and stationary hardware verification. No UDS coding, ash adaptation or all-module clear.
+
+## v2.3.3 DPF Monitoring Center
+See [v2.3.3 notes](docs/versions/v2.3.3.md). Read-only cache dashboard `/dpf-monitor`, local MQTT history collector, corrected journal. No new ECU write operations.

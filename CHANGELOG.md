@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.3.3
+- Copy transient ArduinoJson journal strings; clear correct independent report; protect truncated journal rows.
+- DPF cache dashboard, profile metadata and MQTT local history collector with tests.
+- No new pressure/temperature/regeneration mappings or service writes.
+
 ## v2.3.2
 - DPF reads in default session, eight response-confirmed DIDs including odometer.
 - Separate session and DPF reports, RPM/speed response journal, NRC labels and ECU P2/P2* metadata.

@@ -35,3 +35,6 @@ Build fix for ambiguous index symbol. After successful build, verify the read-on
 
 ## v2.3.2
 Default-session DPF compatibility fix based on actual vehicle responses. Validate reports and candidate scales against reference tool; documented authorization and ash adaptation remain pending.
+
+## v2.3.3
+Monitor eight existing candidate readings, archive MQTT samples locally, correct journal. Validate reference values, pressure/temperature and regeneration mapping separately before service adaptation.

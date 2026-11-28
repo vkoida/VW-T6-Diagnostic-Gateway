@@ -45,13 +45,13 @@ String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";
 String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
 void event(const char* type,JsonObjectConst row){
  if(!mqtt.connected())return;
- DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.2";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.3";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
  if(msg.overflowed()||measureJson(msg)>1750)return;
  String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
 }
 void log(const char* request,bool got,const uint8_t* p,size_t n){
  if(report["journal"].size()>=64){report["journal_truncated"]=true;return;}
- auto row=report["journal"].createNestedObject();row["request"]=request;row["uptime_ms"]=millis();row["raw_hex"]=hex(p,n);
+ auto row=report["journal"].createNestedObject();row["request"]=String(request);row["uptime_ms"]=millis();row["raw_hex"]=hex(p,n);
  row["received"]=got;
  if(got&&n>=3&&p[0]==0x7F){row["nrc"]=p[2];row["nrc_text"]=p[2]==0x31?"Request out of range":p[2]==0x11?"Service not supported":p[2]==0x22?"Conditions not correct":p[2]==0x33?"Security access denied":p[2]==0x78?"Response pending":"Other negative response";}
 }
@@ -61,11 +61,11 @@ bool stopped(){
  for(uint8_t pid: {uint8_t(0x0C),uint8_t(0x0D)}){
   uint8_t p[256]={};size_t n=0;uint32_t v=0;
   bool got=readAdvancedObd(1,pid,p,n);
-  log(pid==0x0C?"010C":"010D",got,p,n);
+  size_t journalBefore=report["journal"].size();log(pid==0x0C?"010C":"010D",got,p,n);
   bool valid=got&&diagcodec::value(p,n,1,pid,pid==0x0C?2:1,v);
   auto row=report["journal"][report["journal"].size()-1].as<JsonObject>();
-  if(valid){row["decoded_raw"]=v;lastEcuReply=millis();}
-  row["stationary_ok"]=valid&&v==0;
+  if(valid)lastEcuReply=millis();
+  if(report["journal"].size()>journalBefore){if(valid)row["decoded_raw"]=v;row["stationary_ok"]=valid&&v==0;}
   if(!valid||v!=0)all=false;
  }
  return all;
@@ -104,7 +104,7 @@ void readProbe(const Probe& p){
  char did[5];snprintf(did,sizeof(did),"%04X",p.did);
  String req=String("22")+did;log(req.c_str(),got,bytes,n);
  auto row=report["parameters"].createNestedObject(p.label);
- row["did"]=did;row["raw_hex"]=hex(bytes,n);row["experimental"]=true;row["candidate_value"]=nullptr;row["unit"]=p.unit;
+ row["did"]=String(did);row["raw_hex"]=hex(bytes,n);row["experimental"]=true;row["candidate_value"]=nullptr;row["unit"]=p.unit;
  if(!got)row["status"]="no_response";
  else if(n>=3&&bytes[0]==0x7F&&bytes[1]==0x22){row["status"]="negative_response";row["nrc"]=bytes[2];}
  else if(n<3||bytes[0]!=0x62||bytes[1]!=(p.did>>8)||bytes[2]!=(p.did&255))row["status"]="unexpected_response";
@@ -119,8 +119,8 @@ void readProbe(const Probe& p){
 }
 void begin(bool isDpf){
  stopProfile();extEnabled=false;invalidate();
- report.clear();dpf=isDpf;dpfProbeIndex=0;started=millis();lastKeep=started;
- report["firmware"]="2.3.2";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
+ dpf=isDpf;report.clear();dpfProbeIndex=0;started=millis();lastKeep=started;
+ report["firmware"]="2.3.3";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
  report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
  if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
  if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
@@ -131,7 +131,7 @@ void begin(bool isDpf){
 void page(bool isDpf){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
- h+=isDpf?"<h1>DPF Service Manager v2.3.2</h1>":"<h1>Diagnostic Session Manager v2.3.2</h1>";
+ h+=isDpf?"<h1>DPF Service Manager v2.3.3</h1>":"<h1>Diagnostic Session Manager v2.3.3</h1>";
  DynamicJsonDocument& view=isDpf?dpfReport:sessionReport;
  String viewResult=isDpf?dpfResult:sessionResult;
  h+="<section><b>"+esc(viewResult)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";
@@ -151,6 +151,7 @@ void page(bool isDpf){
  if(!isDpf)h+="<p><a href='/service-session/report.json'>Export session JSON</a></p>";
  String json;serializeJsonPretty(view,json);h+="<details><summary>Diagnostic journal</summary><pre>"+esc(json)+"</pre></details>";
  if(running)h+="<script>setTimeout(()=>location.reload(),1500)</script>";
+ h+="<p><a href='/dpf-monitor'>DPF monitoring</a></p>";
  web.send(200,"text/html; charset=utf-8",h);
 }
 }

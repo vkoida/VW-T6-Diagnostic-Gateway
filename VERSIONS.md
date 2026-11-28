@@ -26,3 +26,6 @@
 
 ## v2.3.2
 [v2.3.2-dpf-compatibility](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.2-dpf-compatibility) — [description](docs/versions/v2.3.2.md). CI and hardware pending.
+
+## v2.3.3
+[v2.3.3-dpf-monitoring](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.3-dpf-monitoring) — [description](docs/versions/v2.3.3.md). CI and vehicle test pending.

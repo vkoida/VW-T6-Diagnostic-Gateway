@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Read-only MQTT subscriber and local SQLite history. No vehicle commands."""
+import argparse, datetime as dt, json, math, os, sqlite3, re
+from pathlib import Path
+from vehicle import config, setting
+TOPIC="vehicle/t6/diagnostics/profile"
+DIDS={"dpf_soot_calc":"208B","dpf_soot_measured":"208C","dpf_distance":"208D","dpf_time":"2089","dpf_fuel":"20D8","dpf_ash":"406C","dpf_regen_duration":"207D","ecu_odometer":"295A"}
+def now(): return dt.datetime.now(dt.timezone.utc).isoformat()
+def open_db(path):
+    p=Path(path).expanduser()
+    p.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    fd=os.open(p,os.O_CREAT|os.O_RDWR,0o600);os.close(fd)
+    db=sqlite3.connect(p)
+    db.execute("CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY, observed TEXT NOT NULL, name TEXT NOT NULL, raw TEXT NOT NULL, value REAL, unit TEXT, valid INTEGER NOT NULL, scale REAL, offset REAL, uptime INTEGER)")
+    db.execute("CREATE INDEX IF NOT EXISTS samples_name_time ON samples(name,observed)")
+    return db
+def parse(payload):
+    d=json.loads(payload)
+    if not isinstance(d,dict) or d.get("firmware")!="2.3.3" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
+    name=d.get("name")
+    if name not in DIDS or d.get("did")!=DIDS[name]: return None
+    raw=d.get("response_hex","")
+    if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw): return None
+    val=d.get("candidate_value")
+    valid=d.get("valid") is True
+    if valid and (type(val) not in (int,float) or not math.isfinite(val) or not raw.upper().startswith("62"+DIDS[name])): return None
+    scale,offset=d.get("scale"),d.get("offset")
+    if any(type(x) not in (float,int) or not math.isfinite(x) for x in (scale,offset)): return None
+    return (now(),name,raw,val if valid else None,str(d.get("unit",""))[:20],int(valid),scale,offset,int(d.get("uptime_ms",0)))
+def collect(db,c,days):
+    import paho.mqtt.client as mqtt
+    cl=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    user=setting(c,"MQTT_USER")
+    if user: cl.username_pw_set(user,setting(c,"MQTT_PASSWORD"))
+    def connected(client,userdata,flags,reason,properties):
+        if not reason.is_failure: client.subscribe(TOPIC,qos=0)
+    def message(client,userdata,m):
+        if m.retain or m.topic!=TOPIC or len(m.payload)>4096:return
+        try: row=parse(m.payload)
+        except (ValueError,TypeError,OverflowError):return
+        if row:
+            with db:
+                db.execute("INSERT INTO samples(observed,name,raw,value,unit,valid,scale,offset,uptime) VALUES(?,?,?,?,?,?,?,?,?)",row)
+                cutoff=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=days)).isoformat()
+                db.execute("DELETE FROM samples WHERE observed<?",(cutoff,))
+    cl.on_connect=connected;cl.on_message=message
+    cl.connect(setting(c,"MQTT_HOST","192.168.0.10"),int(setting(c,"MQTT_PORT",1883)),15)
+    try: cl.loop_forever()
+    except KeyboardInterrupt: pass
+    finally: cl.disconnect()
+def summary(db,hours):
+    cutoff=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=hours)).isoformat()
+    result={}
+    for name in DIDS:
+        rows=db.execute("SELECT observed,raw,value,unit,valid,scale,offset FROM samples WHERE name=? AND observed>=? ORDER BY observed,id",(name,cutoff)).fetchall()
+        good=[r for r in rows if r[4]]
+        variants={(r[5],r[6],r[3]) for r in good}
+        result[name]={"samples":len(rows),"valid_samples":len(good),"latest":dict(zip(("observed","raw","candidate_value","unit","valid","scale","offset"),rows[-1])) if rows else None,"min":min(r[2] for r in good) if good and len(variants)==1 else None,"max":max(r[2] for r in good) if good and len(variants)==1 else None,"mixed_calibration":len(variants)>1}
+    return {"hours":hours,"parameters":result,"regeneration_status":None,"note":"Experimental values; received samples only. No verified regeneration detection. Gaps and different calibration prevent reliable comparisons."}
+def main():
+    p=argparse.ArgumentParser();p.add_argument("command",choices=["collect","summary"]);p.add_argument("--db",default="~/.local/share/t6-dpf/history.sqlite3");p.add_argument("--hours",type=int,default=24);p.add_argument("--days",type=int,default=90);a=p.parse_args()
+    with open_db(a.db) as db:
+        if a.command=="collect":collect(db,config(),max(1,min(365,a.days)))
+        else:print(json.dumps(summary(db,max(1,min(8760,a.hours))),indent=2))
+if __name__=="__main__":main()

@@ -36,3 +36,5 @@ jobs:
       - run: python -m compileall -q hermes
       - run: python hermes/vw-t6-diagnostics/vehicle.py --help
       - run: python hermes/vw-t6-diagnostics/archive.py --help
+      - run: python hermes/vw-t6-diagnostics/dpf_history.py --help
+      - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_dpf_history.py
