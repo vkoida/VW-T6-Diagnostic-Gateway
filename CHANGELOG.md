@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3.1
+- Fix ESP32 newlib strings.h index() collision by renaming the DPF probe cursor to dpfProbeIndex.
+- Update firmware version labels; no functional changes to diagnostic requests.
+
 ## v2.3 read-only preview
 - DPF service page, identity check, fixed candidate reads, raw JSON journal.
 - Bounded session and Tester Present; no Security Access or ash writes.

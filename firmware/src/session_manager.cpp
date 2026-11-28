@@ -31,7 +31,7 @@ constexpr size_t COUNT=sizeof(probes)/sizeof(probes[0]);
 DynamicJsonDocument report(12288);
 bool running=false,dpf=false;
 uint32_t started=0,lastKeep=0;
-size_t index=0;
+size_t dpfProbeIndex=0;
 String result="Not tested";
 bool allowed(){return active&&canOK&&!scanning&&!updating&&!rebootPending&&!paused&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;}
 bool stopped(){
@@ -43,7 +43,7 @@ String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";
 String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
 void event(const char* type,JsonObjectConst row){
  if(!mqtt.connected())return;
- DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3";msg["started_uptime_ms"]=started;msg["data"].set(row);
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.1";msg["started_uptime_ms"]=started;msg["data"].set(row);
  if(msg.overflowed()||measureJson(msg)>1750)return;
  String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
 }
@@ -102,8 +102,8 @@ void readProbe(const Probe& p){
 }
 void begin(bool isDpf){
  stopProfile();extEnabled=false;invalidate();
- report.clear();dpf=isDpf;index=0;started=millis();lastKeep=started;
- report["firmware"]="2.3";report["scope"]="engine_dpf_read_only";report["started_uptime_ms"]=started;
+ report.clear();dpf=isDpf;dpfProbeIndex=0;started=millis();lastKeep=started;
+ report["firmware"]="2.3.1";report["scope"]="engine_dpf_read_only";report["started_uptime_ms"]=started;
  report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
  if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
  if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
@@ -113,7 +113,7 @@ void begin(bool isDpf){
 void page(bool isDpf){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
- h+=isDpf?"<h1>DPF Service Manager v2.3</h1>":"<h1>Diagnostic Session Manager v2.3</h1>";
+ h+=isDpf?"<h1>DPF Service Manager v2.3.1</h1>":"<h1>Diagnostic Session Manager v2.3.1</h1>";
  h+="<section><b>"+esc(result)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";
  if(running)h+="<p>Elapsed: "+String((millis()-started)/1000)+" s</p>";
  String base=isDpf?"/dpf-service":"/service-session";
@@ -143,9 +143,9 @@ bool sessionPoll(uint32_t now){
  if(!dpf&&now-started>=3000){closeSession("Extended session accepted");return true;}
  if(now-lastKeep>=KEEPALIVE_MS){if(!keep())closeSession("Tester Present failed");return true;}
  if(dpf){
-  if(index>=COUNT){closeSession("DPF read finished");return true;}
+  if(dpfProbeIndex>=COUNT){closeSession("DPF read finished");return true;}
   if(!stopped()){closeSession("Stationary check failed");return true;}
-  readProbe(probes[index++]);
+  readProbe(probes[dpfProbeIndex++]);
  }
  return true;
 }

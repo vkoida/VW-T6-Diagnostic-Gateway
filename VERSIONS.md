@@ -20,3 +20,6 @@
 
 ## v2.3
 [v2.3-dpf-service-manager](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3-dpf-service-manager) — [description](docs/versions/v2.3.md). CI and hardware pending.
+
+## v2.3.1
+[v2.3.1-build-fix](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.1-build-fix) — [description](docs/versions/v2.3.1.md). Fixes reported v2.3 compilation failure; CI and hardware verification pending.

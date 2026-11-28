@@ -29,3 +29,6 @@ Session test implemented; Security Access authorization remains pending document
 
 ## v2.3 update
 Read-only DPF service preview implemented. Validate session and candidate responses on KG/6168. Ash adaptation remains gated on documented procedure and authorization; no experimental write.
+
+## v2.3.1
+Build fix for ambiguous index symbol. After successful build, verify the read-only DPF service report on the stationary vehicle before proceeding with any further service development.
