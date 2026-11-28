@@ -68,3 +68,6 @@ Compare sourced candidate raw responses at engine off and idle, then seek exact 
 
 ## v2.3.13
 Compare default/extended evidence and verify return; acquire exact dataset before adaptation.
+
+## v2.3.14
+[Diagnostic Database Explorer](docs/versions/v2.3.14.md) — offline lexical ODX/PDX search, evidence catalog, session report comparison and download/copy. Full ODX resolution and adaptation deferred.

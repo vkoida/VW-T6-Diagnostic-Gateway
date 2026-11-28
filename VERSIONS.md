@@ -59,3 +59,6 @@
 
 ## v2.3.13
 [v2.3.13-diagnostic-session-research](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.13-diagnostic-session-research) — [notes](docs/versions/v2.3.13.md). Validation pending.
+
+## v2.3.14
+[Diagnostic Database Explorer](docs/versions/v2.3.14.md) — offline lexical ODX/PDX search, evidence catalog, session report comparison and download/copy. Full ODX resolution and adaptation deferred.

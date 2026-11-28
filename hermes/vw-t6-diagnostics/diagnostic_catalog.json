@@ -1,0 +1,199 @@
+{
+  "schema": "t6_diagnostic_catalog_v1",
+  "ecu_part": "04L906056KG",
+  "ecu_software": "6168",
+  "asam": "EV_ECM20TDI03004L906056KG",
+  "dataset_revision_verified": false,
+  "observations": [
+    {
+      "did": "406C",
+      "label": "ash",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "208B",
+      "label": "soot_calculated",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "208C",
+      "label": "soot_measured",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "208D",
+      "label": "distance_since_regen",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "2089",
+      "label": "time_since_regen",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "20D8",
+      "label": "fuel_since_regen",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "207D",
+      "label": "regen_duration",
+      "status": "positive",
+      "session": "default",
+      "width": 2,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "295A",
+      "label": "odometer",
+      "status": "positive",
+      "session": "default",
+      "width": 3,
+      "evidence": "v2.3.7 diagnostic evidence",
+      "mapping_verified": false
+    },
+    {
+      "did": "10F1",
+      "label": "pressure_offset_candidate",
+      "status": "positive",
+      "session": "default_and_extended",
+      "width": 2,
+      "raw": "6210F10000",
+      "evidence": "v2.3.12 off/idle and v2.3.13 comparison",
+      "mapping_verified": false
+    },
+    {
+      "did": "14F5",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "1AD4",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "1ABF",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "115C",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "1153",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "163B",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "167D",
+      "status": "negative",
+      "session": "default_and_extended",
+      "nrc": "31",
+      "evidence": "v2.3.13 report 8d2bdffc-4acda991",
+      "mapping_verified": false
+    },
+    {
+      "did": "11B2",
+      "status": "negative",
+      "session": "default",
+      "nrc": "31",
+      "evidence": "earlier experimental profile",
+      "mapping_verified": false
+    },
+    {
+      "did": "10F9",
+      "status": "negative",
+      "session": "default",
+      "nrc": "31",
+      "evidence": "earlier experimental profile",
+      "mapping_verified": false
+    },
+    {
+      "did": "114F",
+      "status": "negative",
+      "session": "default",
+      "nrc": "31",
+      "evidence": "earlier experimental profile",
+      "mapping_verified": false
+    },
+    {
+      "did": "114E",
+      "status": "negative",
+      "session": "default",
+      "nrc": "31",
+      "evidence": "earlier experimental profile",
+      "mapping_verified": false
+    },
+    {
+      "did": "2104",
+      "status": "sentinel",
+      "raw": "622104FFFF",
+      "evidence": "legacy profile; different target; no mapping verified",
+      "mapping_verified": false
+    }
+  ],
+  "standard": {
+    "positive": [
+      "78"
+    ],
+    "not_advertised": [
+      "73",
+      "79",
+      "7A",
+      "7B",
+      "7C"
+    ]
+  },
+  "adaptation_enabled": false
+}

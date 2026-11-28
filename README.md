@@ -55,3 +55,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.13
 [Diagnostic Session Research](docs/versions/v2.3.13.md), default/extended comparison of eight fixed read candidates.
+
+## v2.3.14
+[Diagnostic Database Explorer](docs/versions/v2.3.14.md) — offline lexical ODX/PDX search, evidence catalog, session report comparison and download/copy. Full ODX resolution and adaptation deferred.

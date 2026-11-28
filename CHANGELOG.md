@@ -84,3 +84,6 @@
 ## v2.3.13
 - Guarded default/extended session comparison, Tester Present, raw report and return verification.
 - Catalog evidence 10F1 positive; physical mapping unverified. Collector compatibility.
+
+## v2.3.14
+[Diagnostic Database Explorer](docs/versions/v2.3.14.md) — offline lexical ODX/PDX search, evidence catalog, session report comparison and download/copy. Full ODX resolution and adaptation deferred.

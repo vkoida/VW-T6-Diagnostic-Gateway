@@ -45,3 +45,4 @@ jobs:
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_egt.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_regen_analysis.py
       - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_pressure.py
+      - run: python -m unittest discover -s hermes/vw-t6-diagnostics -p test_database_explorer.py

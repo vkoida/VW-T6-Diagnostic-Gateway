@@ -29,3 +29,6 @@ Owner-only `/sensor-research` performs eight fixed candidate reads. Interpret ex
 
 ## Firmware v2.3.13
 Owner-only /sensor-session compares eight fixed read candidates in default and extended sessions. Engine must remain off; no ordinary OBD polling in extended. Interpret report as raw evidence only. Never initiate sessions on behalf of owner. 10F1 positive in v2.3.12, meaning unverified.
+
+## Firmware v2.3.14
+Offline diagnostic catalog: `python3 database_explorer.py catalog`. Search owner-provided licensed ODX/PDX with `python3 database_explorer.py scan FILE --term IDE07903` (or omit terms for DPF defaults). Compare two exported session reports with `python3 database_explorer.py compare FIRST SECOND`. No diagnostic commands, no ODX service/reference resolution, no confirmed mappings. Do not copy proprietary databases into GitHub or transmit them externally. Requires diagnostic_catalog.json alongside script.
