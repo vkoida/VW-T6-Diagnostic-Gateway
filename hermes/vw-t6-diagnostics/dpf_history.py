@@ -4,6 +4,8 @@ import argparse, datetime as dt, json, math, os, sqlite3, re
 from pathlib import Path
 from vehicle import config, setting
 TOPIC="vehicle/t6/diagnostics/profile"
+EGT_TOPIC="vehicle/t6/diagnostics/dpf_standard_raw"
+EGT_NAMES=tuple("egt_b1s"+str(i) for i in range(1,5))
 DIDS={"dpf_soot_calc":"208B","dpf_soot_measured":"208C","dpf_distance":"208D","dpf_time":"2089","dpf_fuel":"20D8","dpf_ash":"406C","dpf_regen_duration":"207D","ecu_odometer":"295A"}
 def now(): return dt.datetime.now(dt.timezone.utc).isoformat()
 def open_db(path):
@@ -16,7 +18,7 @@ def open_db(path):
     return db
 def parse(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8","2.3.9") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
     name=d.get("name")
     if name not in DIDS or d.get("did")!=DIDS[name]: return None
     raw=d.get("response_hex","")
@@ -27,20 +29,36 @@ def parse(payload):
     scale,offset=d.get("scale"),d.get("offset")
     if any(type(x) not in (float,int) or not math.isfinite(x) for x in (scale,offset)): return None
     return (now(),name,raw,val if valid else None,str(d.get("unit",""))[:20],int(valid),scale,offset,int(d.get("uptime_ms",0)))
+def parse_egt(payload):
+    d=json.loads(payload)
+    if not isinstance(d,dict) or d.get("firmware")!="2.3.9" or d.get("pid")!="78" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168":return []
+    raw=d.get("raw_hex","")
+    if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw):return []
+    p=bytes.fromhex(raw)
+    good=d.get("positive_expected_length") is True and len(p)==11 and p[:2]==bytes((0x41,0x78))
+    rows=[];stamp=now()
+    for i,name in enumerate(EGT_NAMES):
+        val=int.from_bytes(p[3+2*i:5+2*i],"big") if good else 65535
+        valid=bool(good and p[2]&(1<<i) and val!=65535)
+        rows.append((stamp,name,raw,val/10-40 if valid else None,"°C",int(valid),.1,-40,int(d.get("uptime_ms",0))))
+    return rows
 def collect(db,c,days):
     import paho.mqtt.client as mqtt
     cl=mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     user=setting(c,"MQTT_USER")
     if user: cl.username_pw_set(user,setting(c,"MQTT_PASSWORD"))
     def connected(client,userdata,flags,reason,properties):
-        if not reason.is_failure: client.subscribe(TOPIC,qos=0)
+        if not reason.is_failure: client.subscribe([(TOPIC,0),(EGT_TOPIC,0)])
     def message(client,userdata,m):
-        if m.retain or m.topic!=TOPIC or len(m.payload)>4096:return
-        try: row=parse(m.payload)
+        if m.retain or m.topic not in (TOPIC,EGT_TOPIC) or len(m.payload)>4096:return
+        try:
+            if m.topic==EGT_TOPIC: rows=parse_egt(m.payload)
+            else:
+                row=parse(m.payload);rows=[row] if row else []
         except (ValueError,TypeError,OverflowError):return
-        if row:
+        if rows:
             with db:
-                db.execute("INSERT INTO samples(observed,name,raw,value,unit,valid,scale,offset,uptime) VALUES(?,?,?,?,?,?,?,?,?)",row)
+                db.executemany("INSERT INTO samples(observed,name,raw,value,unit,valid,scale,offset,uptime) VALUES(?,?,?,?,?,?,?,?,?)",rows)
                 cutoff=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=days)).isoformat()
                 db.execute("DELETE FROM samples WHERE observed<?",(cutoff,))
     cl.on_connect=connected;cl.on_message=message
@@ -51,7 +69,7 @@ def collect(db,c,days):
 def summary(db,hours):
     cutoff=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(hours=hours)).isoformat()
     result={}
-    for name in DIDS:
+    for name in tuple(DIDS)+EGT_NAMES:
         rows=db.execute("SELECT observed,raw,value,unit,valid,scale,offset FROM samples WHERE name=? AND observed>=? ORDER BY observed,id",(name,cutoff)).fetchall()
         good=[r for r in rows if r[4]]
         variants={(r[5],r[6],r[3]) for r in good}

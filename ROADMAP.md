@@ -53,3 +53,6 @@ Evidence manifest for future offline diagnostic description comparison. Offline 
 
 ## v2.3.8
 Check standard PID support before physical decoding; validate sensor layouts and collect full cycle. Auto profile, offline ODX importer and adaptation remain deferred.
+
+## v2.3.9
+EGT monitoring and history. Validate full cycle before regeneration inference; auto profile and adaptation remain deferred.

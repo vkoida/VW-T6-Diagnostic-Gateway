@@ -40,3 +40,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.8
 [Standard OBD DPF evidence](docs/versions/v2.3.8.md), authenticated `/api/dpf-standard`, raw only, existing profile manual.
+
+## v2.3.9
+[DPF Live Analytics](docs/versions/v2.3.9.md): four EGT channels, HA and Hermes history.

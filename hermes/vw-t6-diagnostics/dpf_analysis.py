@@ -4,7 +4,7 @@ import argparse, datetime as dt, json, math, sqlite3
 from pathlib import Path
 from statistics import median
 
-NAMES=("dpf_soot_calc","dpf_soot_measured","dpf_distance","dpf_time","dpf_fuel","dpf_ash","dpf_regen_duration","ecu_odometer")
+NAMES=("dpf_soot_calc","dpf_soot_measured","dpf_distance","dpf_time","dpf_fuel","dpf_ash","dpf_regen_duration","ecu_odometer","egt_b1s1","egt_b1s2","egt_b1s3","egt_b1s4")
 def analyze(db,hours,now=None):
     now=now or dt.datetime.now(dt.timezone.utc)
     cutoff=(now-dt.timedelta(hours=hours)).isoformat()
@@ -25,7 +25,7 @@ def analyze(db,hours,now=None):
             "net_change":good[-1][2]-good[0][2] if comparable and len(good)>1 else None,
             "largest_receive_gap_s":max(gaps) if gaps else None}
     return {"window_hours":hours,"generated_utc":now.isoformat(),"parameters":result,"regeneration_detected":None,
-        "note":"Experimental values. Receipt timestamps, not ECU timestamps. Recent event does not establish ECU online. Median is sample-based, not time-weighted. Gaps may indicate parked vehicle, disabled profile or lost messages. No verified regeneration detection."}
+        "note":"UDS values experimental; EGT standard decoding, sensor locations unverified. Receipt timestamps, not ECU timestamps. Recent event does not establish ECU online. Median is sample-based, not time-weighted. Gaps may indicate parked vehicle, disabled profile or lost messages. No verified regeneration detection."}
 
 def worksheet(path):
     d=json.loads(Path(path).read_text())

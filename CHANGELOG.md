@@ -64,3 +64,7 @@
 ## v2.3.8
 - Advertised-only standard Mode 01 PID 78–7C raw evidence; bounded polling and cached JSON.
 - Existing DPF history collector accepts 2.3.8. No automatic profile or adaptation writes.
+
+## v2.3.9
+- Decode standard PID78, four EGT channels, web graph, MQTT discovery and SQLite history.
+- C++ and Python test vectors from observed vehicle response.

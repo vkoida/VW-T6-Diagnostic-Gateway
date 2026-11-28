@@ -14,3 +14,6 @@ Use the persistent Python environment `.venv/bin/python` if installed. Never ins
 - `archive.py compare FIRST SECOND`: local report comparison. For research snapshots require matching identity, same physical car and calibration; user confirms comparability.
 - `vehicle.py entities` and `vehicle.py history --entity ID --hours 24`: HA read-only; configure token/allowlist. Never call HA services.
 Report time window, receipt freshness, sample counts, gaps, experimental mapping and unavailable parameters. Never infer verified regeneration from trends; pressure/EGT/regen status unmapped. No security access, adaptations, reset or DTC clear. Do not expose credentials. No automatic uploads or collection by the agent.
+
+## Firmware v2.3.9
+Four standard PID 78 EGT channels egt_b1s1–4 are available via HA and SQLite trend after updating collector. Physical locations unverified. Correlate with soot trends, but do not declare regeneration based on temperature alone. Profile is still owner-started while parked. No writes.

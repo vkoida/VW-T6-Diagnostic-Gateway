@@ -30,3 +30,11 @@ cards:
     hours_to_show: 168
     entities:
       - sensor.volkswagen_t6_experimental_dpf_distance
+  - type: history-graph
+    title: EGT Bank 1 — last 24h
+    hours_to_show: 24
+    entities:
+      - sensor.volkswagen_t6_egt_bank_1_sensor_1
+      - sensor.volkswagen_t6_egt_bank_1_sensor_2
+      - sensor.volkswagen_t6_egt_bank_1_sensor_3
+      - sensor.volkswagen_t6_egt_bank_1_sensor_4
