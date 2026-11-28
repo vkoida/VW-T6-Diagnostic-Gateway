@@ -47,3 +47,6 @@ Confirmed ECU dataset name; capture baseline and require actual OEM service docu
 
 ## v2.3.6
 Record actual cleaning measurements and compare diagnostic snapshots. Actual adaptation remains blocked by missing OEM procedure and exact diagnostic description. Full scan deferred.
+
+## v2.3.7
+Evidence manifest for future offline diagnostic description comparison. Offline ODX importer not implemented; acquire licensed data and approved service procedure first. Actual adaptation remains blocked.

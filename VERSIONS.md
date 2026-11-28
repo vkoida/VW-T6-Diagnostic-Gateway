@@ -38,3 +38,6 @@
 
 ## v2.3.6
 [v2.3.6-dpf-service-preparation](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.6-dpf-service-preparation) — [notes](docs/versions/v2.3.6.md). Build and vehicle validation pending.
+
+## v2.3.7
+[v2.3.7-diagnostic-evidence](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.7-diagnostic-evidence) — [notes](docs/versions/v2.3.7.md). Build and vehicle validation pending.

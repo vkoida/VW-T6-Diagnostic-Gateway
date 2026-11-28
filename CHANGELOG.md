@@ -55,3 +55,8 @@
 - Read-only MQTT status, telemetry, DTC, experimental profile and report.
 - Optional Home Assistant entity discovery and history access.
 - Recorder configuration fragment.
+
+## v2.3.7
+- Authenticated cached diagnostic evidence view and JSON export, retaining experimental mapping labels and raw observations.
+- Include HA/Hermes v1.3 integration, collector accepts 2.3.7.
+- No new authorization or write capabilities.

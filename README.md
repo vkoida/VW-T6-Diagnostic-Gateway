@@ -34,3 +34,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## HA + Hermes integration v1.3
 [Deployment and validation](docs/HA-HERMES-INTEGRATION.md). Firmware v2.3.6 unchanged.
+
+## v2.3.7
+[Diagnostic evidence export](docs/versions/v2.3.7.md), includes HA/Hermes v1.3 integration. No adaptation writes.
