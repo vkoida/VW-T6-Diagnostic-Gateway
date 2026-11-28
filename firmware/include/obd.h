@@ -33,3 +33,5 @@ bool serviceIdentityRead(uint16_t did,uint8_t* out,size_t& len);
 bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len);
 
 bool readSensorResearch(uint16_t did,uint8_t* out,size_t& len);
+
+bool readVehicleScan(size_t target,uint8_t kind,uint8_t* out,size_t& len);

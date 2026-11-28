@@ -1,4 +1,5 @@
 #include "obd.h"
+#include "vehicle_scan_codec.h"
 #include "config.h"
 Parameter params[PARAM_COUNT] = {
  {"rpm",0x0C,"rpm",2,0.25,0,1000,0,0},
@@ -69,12 +70,13 @@ static bool sendDiag(const uint8_t* data, uint8_t n, uint16_t tx=0x7E0){
  twai_message_t m={};m.identifier=tx;m.data_length_code=8;m.ss=1;memcpy(m.data,data,n);
  if(twai_transmit(&m,pdMS_TO_TICKS(20))!=ESP_OK){stats.txRejected++;return false;}stats.tx++;return true;
 }
-static bool exchange(const uint8_t* req,uint8_t n,uint8_t* out,size_t& len,uint16_t tx=0x7E0){
+static bool exchange(const uint8_t* req,uint8_t n,uint8_t* out,size_t& len,uint16_t tx=0x7E0,uint16_t rx=0){
+ len=0;if(!rx)rx=tx+8;
  drainCan();uint8_t frame[8]={};frame[0]=n;memcpy(frame+1,req,n);if(!sendDiag(frame,8,tx))return false;
  size_t total=0,used=0;uint8_t seq=1;uint32_t start=millis();twai_message_t m;
  while(millis()-start<650){
   if(!receive(m,pdMS_TO_TICKS(10)))continue;
-  if(m.extd||m.rtr||m.identifier!=tx+8||m.data_length_code<2||m.data_length_code>8)continue;
+  if(m.extd||m.rtr||m.identifier!=rx||m.data_length_code<2||m.data_length_code>8)continue;
   uint8_t type=m.data[0]>>4;
   if(!total&&type==0){size_t k=m.data[0]&15;if(k<1||k>7||k>m.data_length_code-1)return false;memcpy(out,m.data+1,k);len=k;return true;}
   if(!total&&type==1){if(m.data_length_code!=8)return false;total=((m.data[0]&15)<<8)|m.data[1];if(total<8||total>256)return false; if(m.data[2]!=req[0]+0x40)return false;memcpy(out,m.data+2,6);used=6;uint8_t fc[8]={0x30,0,10};if(!sendDiag(fc,8,tx))return false;continue;}
@@ -157,4 +159,10 @@ bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len){
 bool readSensorResearch(uint16_t did,uint8_t* out,size_t& len){
  len=0;switch(did){case 0x14F5:case 0x10F1:case 0x1AD4:case 0x1ABF:case 0x115C:case 0x1153:case 0x163B:case 0x167D:break;default:return false;}
  const uint8_t req[]={0x22,(uint8_t)(did>>8),(uint8_t)did};return exchange(req,3,out,len);
+}
+
+bool readVehicleScan(size_t target,uint8_t kind,uint8_t* out,size_t& len){
+ len=0;if(target>=SCAN_TARGET_COUNT||kind>2)return false;
+ const uint8_t requests[][3]={{0x22,0xF1,0x87},{0x22,0xF1,0x89},{0x19,0x02,0xFF}};
+ return exchange(requests[kind],3,out,len,scanTargets[target].tx,scanTargets[target].rx);
 }

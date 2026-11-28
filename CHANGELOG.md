@@ -87,3 +87,6 @@
 
 ## v2.3.14
 [Diagnostic Database Explorer](docs/versions/v2.3.14.md) — offline lexical ODX/PDX search, evidence catalog, session report comparison and download/copy. Full ODX resolution and adaptation deferred.
+
+## v2.4
+[Full Vehicle Scan](docs/versions/v2.4.md) — 16 fixed candidate UDS links, identity/DTC read-only, cached JSON and summary. Gateway installation list and KWP/TP2 support deferred.

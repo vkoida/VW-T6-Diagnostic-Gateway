@@ -22,6 +22,7 @@ jobs:
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/identity_ascii_test.cpp -o /tmp/t6-identity-test && /tmp/t6-identity-test
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/egt_codec_test.cpp -o /tmp/t6-egt-test && /tmp/t6-egt-test
       - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/pressure_codec_test.cpp -o /tmp/t6-pressure-test && /tmp/t6-pressure-test
+      - run: g++ -std=c++11 -Wall -Wextra -Ifirmware/include firmware/tests/vehicle_scan_codec_test.cpp -o /tmp/t6-scan-test && /tmp/t6-scan-test
       - run: pio run -d firmware -e t6
       - uses: actions/upload-artifact@v4
         with:

@@ -32,3 +32,6 @@ Owner-only /sensor-session compares eight fixed read candidates in default and e
 
 ## Firmware v2.3.14
 Offline diagnostic catalog: `python3 database_explorer.py catalog`. Search owner-provided licensed ODX/PDX with `python3 database_explorer.py scan FILE --term IDE07903` (or omit terms for DPF defaults). Compare two exported session reports with `python3 database_explorer.py compare FIRST SECOND`. No diagnostic commands, no ODX service/reference resolution, no confirmed mappings. Do not copy proprietary databases into GitHub or transmit them externally. Requires diagnostic_catalog.json alongside script.
+
+## Firmware v2.4
+Owner-only /vehicle-scan performs fixed candidate module UDS identity and DTC reads while parked engine off. MQTT vehicle/t6/diagnostics/vehicle_scan is a non-retained summary; no automatic scan. Interpret exported JSON locally. No response is not absence; positive NRC only indicates reachable responder, not verified module identity. No fault clearing or coding through scan. Existing engine diagnostic clear remains separate.
