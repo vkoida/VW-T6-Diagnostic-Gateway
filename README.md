@@ -1,7 +1,8 @@
 # VW T6 Diagnostic Gateway
 
-Firmware v2.3.1 DPF Service Manager AUTO for LILYGO T-2CAN-FD (ESP32-S3), classic CAN B at 500 kbit/s, plus read-only Hermes vehicle skill v1.2 + local archive utility and Home Assistant MQTT discovery.
+Firmware v2.3.2 DPF Service Manager AUTO for LILYGO T-2CAN-FD (ESP32-S3), classic CAN B at 500 kbit/s, plus read-only Hermes vehicle skill v1.2 + local archive utility and Home Assistant MQTT discovery.
 
+- [v2.3.2 compatibility fix](docs/versions/v2.3.2.md)
 - [v2.3.1 hotfix](docs/versions/v2.3.1.md)
 - [v2.3 release notes](docs/versions/v2.3.md)
 - [v2.2 release notes](docs/versions/v2.2.md)

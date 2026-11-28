@@ -6,7 +6,7 @@ def utc(): return datetime.datetime.now(datetime.timezone.utc).isoformat()
 def load(path):
     d=json.loads(Path(path).read_text())
     if not isinstance(d,dict) or not re.fullmatch(r"[a-fA-F0-9-]{1,80}",str(d.get("report_id",""))): raise ValueError("Invalid report ID")
-    if d.get("scope")!="engine_obd_only": raise ValueError("Unexpected report scope")
+    if d.get("scope") not in ("engine_obd_only","engine_dpf_read_only","engine_session_test"): raise ValueError("Unexpected report scope")
     return d
 def archive(source,folder):
     d=load(source);folder=Path(folder);folder.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -18,8 +18,8 @@ def archive(source,folder):
 def compare(a,b):
     def sections(p):
         d=json.loads(Path(p).read_text());d=d.get("report",d)
-        r=d.get("after",d.get("before",{}))
-        return {k:{"status":v.get("status"),"codes":v.get("codes"),"value":v.get("value"),"unit":v.get("unit")} for k,v in r.items() if isinstance(v,dict)}
+        r=d.get("parameters",d.get("after",d.get("before",{})))
+        return {k:{"status":v.get("status"),"codes":v.get("codes"),"value":v.get("value",v.get("candidate_value")),"raw_hex":v.get("raw_hex"),"unit":v.get("unit")} for k,v in r.items() if isinstance(v,dict)}
     x,y=sections(a),sections(b)
     return {k:{"first":x.get(k),"second":y.get(k)} for k in sorted(x.keys()|y.keys()) if x.get(k)!=y.get(k)}
 def main():

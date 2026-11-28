@@ -49,7 +49,7 @@ String probeHex[PROBE_COUNT];float probeValues[PROBE_COUNT]={};bool probeValid[P
 struct ProbeSetting { bool enabled; uint32_t interval; uint8_t bytes; float scale, offset; };
 ProbeSetting probeSettings[PROBE_COUNT];
 constexpr uint32_t PROFILE_MIN_MS=5000, PROFILE_MAX_MS=120000;
-void defaultProfileSettings(){for(size_t i=0;i<PROBE_COUNT;i++)probeSettings[i]={true,5000,probes[i].bytes,probes[i].scale,probes[i].offset};}
+void defaultProfileSettings(){for(size_t i=0;i<PROBE_COUNT;i++)probeSettings[i]={i<8,5000,probes[i].bytes,probes[i].scale,probes[i].offset};}
 bool parseProfileSettings(const String& body, bool save){
  if(body.length()>6000)return false;
  DynamicJsonDocument d(8192);if(deserializeJson(d,body)||!d.is<JsonArray>()||d.size()!=PROBE_COUNT)return false;
@@ -104,7 +104,7 @@ void discovery(){
   d["name"]=labels[i];d["unique_id"]=String("vw_t6_")+p.name;d["state_topic"]=sensorTopic(i);
   d["availability_mode"]="all";auto a=d.createNestedArray("availability");a.createNestedObject()["topic"]=topic("status");a.createNestedObject()["topic"]=availTopic(i);
   if(p.unit[0])d["unit_of_measurement"]=p.unit;d["suggested_display_precision"]=p.precision;d["expire_after"]=max(30UL,(unsigned long)(p.interval/1000*3));d["state_class"]="measurement";
-  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.3.1";
+  auto dev=d.createNestedObject("device");dev["identifiers"][0]="vw_t6_lilygo";dev["name"]="Volkswagen T6";dev["manufacturer"]="LILYGO";dev["sw_version"]="2.3.2";
   char out[1024];serializeJson(d,out,sizeof(out));publish(String("homeassistant/sensor/vw_t6/")+p.name+"/config",out,true);
   publish(availTopic(i),valid[i]?"online":"offline",true);
   if(valid[i]){char v[32];snprintf(v,sizeof(v),"%.*f",(int)p.precision,values[i]);publish(sensorTopic(i),v);}
@@ -131,7 +131,7 @@ void startSession(){
  extNext=0;extAt=millis();memset(extValid,0,sizeof(extValid));lastEcuReply=millis();memset(pidCooling,0,sizeof(pidCooling));memset(masks,0,sizeof(masks));memset(supported,0,sizeof(supported));invalidate();if(!canOK){canOK=startCan(false);autoAttempted=true;reason="CAN start failed; local restart required";}
 }
 void status(JsonDocument& d){
- d["firmware"]="2.3.1";d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["advanced_busy"]=advancedBusy();d["service_session"]=sessionBusy();d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
+ d["firmware"]="2.3.2";d["power_mode"]="ignition_switched";d["startup_wait_s"]=millis()-bootAt<IGNITION_SETTLE_MS?(IGNITION_SETTLE_MS-(millis()-bootAt)+999)/1000:0;d["uptime_s"]=millis()/1000;d["reset_reason"]=(int)esp_reset_reason();d["free_heap"]=ESP.getFreeHeap();d["active"]=active;d["mode"]=autoEnabled?"AUTO":"MANUAL";d["updating"]=updating;d["armed"]=armed;d["can_ok"]=canOK;d["paused"]=paused;d["rssi"]=WiFi.RSSI();d["reason"]=reason;d["rx"]=stats.rx;d["tx_queued"]=stats.tx;d["responses"]=stats.responses;d["timeouts"]=stats.timeouts;d["tx_rejected"]=stats.txRejected;d["tx_errors"]=stats.txErrors;d["rx_errors"]=stats.rxErrors;d["bus_errors"]=stats.busErrors;d["rx_missed"]=stats.missed;d["scanning"]=scanning;d["advanced_busy"]=advancedBusy();d["service_session"]=sessionBusy();d["last_failed_pid"]=hasFailedPid?(int)lastFailedPid:-1;
  d["retry_in_s"]=(!active&&autoEnabled&&!autoAttempted&&retryDelay>millis()-retrySince)?(retryDelay-(millis()-retrySince)+999)/1000:0;
  d["remaining_s"]=active&&!autoEnabled?(SESSION_MS-min(SESSION_MS,(uint32_t)(millis()-sessionStart)))/1000:0;
 }
@@ -146,7 +146,7 @@ void callback(char* t,byte* payload,unsigned int len){
  status(r);char out[1024];serializeJson(r,out,sizeof(out));publish(topic("adapter/response"),out);
 }
 void page(){
- String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.3.1</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.3.1</h1>)HTML";
+ String h=R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>T6 v2.3.2</title><style>body{font:16px system-ui;max-width:720px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}button{padding:12px;margin:8px 0}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ccc}</style><h1>VW T6 Gateway v2.3.2</h1>)HTML";
  h+="<p>CAN: "+String(canOK?"OK":"OFF")+" | MQTT: "+String(mqtt.connected()?"online":"offline")+" | Mode: "+String(active?"ACTIVE":"LISTEN ONLY")+"</p><p>"+reason+"</p>";
  h+="<p>RX: "+String(stats.rx)+" | TX queued: "+String(stats.tx)+" | ECU replies: "+String(stats.responses)+" | Timeouts: "+String(stats.timeouts)+"</p>";
  h+="<p>AUTO: опрос после подключения Wi-Fi и MQTT, без таймера. Питание только при включённом зажигании. BOOT коротко — остановить/возобновить; 3 секунды — настройки Wi-Fi. После потери ответов ECU повтор через 30–120 секунд; после ошибки CAN требуется локальный перезапуск. Проблемный PID пропускается на 30 секунд.</p>";
@@ -179,7 +179,7 @@ void button(){static bool down=false,wasActive=false;static uint32_t since=0;boo
  if(pressed&&down&&millis()-since>=3000){down=false;enterSetup();return;}
  if(!pressed&&down){down=false;if(!wasActive&&millis()-since>=50){if(ready()){autoAttempted=true;retryDelay=0;startSession();Serial.println("Local OBD start");}else Serial.println("BOOT start refused: CAN/WiFi/MQTT not ready");}}
 }
-void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.3.1");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
+void setup(){bootAt=millis();Serial.begin(115200);pinMode(CONFIG_BUTTON_PIN,INPUT_PULLUP);delay(3000);Serial.println("VW T6 Diagnostic Gateway v2.3.2");Serial.printf("Reset reason: %d\n",(int)esp_reset_reason());loadOtaPassword();loadProfileSettings();autoEnabled=CONFIRMED_IGNITION_SWITCHED_POWER;WiFi.persistent(false);configured=loadNetwork();if(!configured){enterSetup();return;}
  WiFi.mode(WIFI_STA);WiFi.setAutoReconnect(true);WiFi.begin(network.ssid,network.wifiPassword);mqtt.setServer(network.host,network.port);mqtt.setBufferSize(2048);mqtt.setSocketTimeout(2);mqtt.setKeepAlive(10);mqtt.setCallback(callback);canOK=startCan(false);}
 void poll(uint32_t now){if(!active||now-lastPoll<400)return;lastPoll=now;
  if(scanning){uint32_t raw=0;

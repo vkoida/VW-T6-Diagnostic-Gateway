@@ -23,3 +23,6 @@
 
 ## v2.3.1
 [v2.3.1-build-fix](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.1-build-fix) — [description](docs/versions/v2.3.1.md). Fixes reported v2.3 compilation failure; CI and hardware verification pending.
+
+## v2.3.2
+[v2.3.2-dpf-compatibility](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.2-dpf-compatibility) — [description](docs/versions/v2.3.2.md). CI and hardware pending.

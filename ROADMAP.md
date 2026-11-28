@@ -32,3 +32,6 @@ Read-only DPF service preview implemented. Validate session and candidate respon
 
 ## v2.3.1
 Build fix for ambiguous index symbol. After successful build, verify the read-only DPF service report on the stationary vehicle before proceeding with any further service development.
+
+## v2.3.2
+Default-session DPF compatibility fix based on actual vehicle responses. Validate reports and candidate scales against reference tool; documented authorization and ash adaptation remain pending.

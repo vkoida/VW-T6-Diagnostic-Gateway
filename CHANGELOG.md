@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.2
+- DPF reads in default session, eight response-confirmed DIDs including odometer.
+- Separate session and DPF reports, RPM/speed response journal, NRC labels and ECU P2/P2* metadata.
+- Default legacy profile enables first eight DIDs only; saved NVS settings preserved.
+- DPF report archive and comparison support.
+
 ## v2.3.1
 - Fix ESP32 newlib strings.h index() collision by renaming the DPF probe cursor to dpfProbeIndex.
 - Update firmware version labels; no functional changes to diagnostic requests.
