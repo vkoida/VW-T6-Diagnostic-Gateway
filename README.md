@@ -43,3 +43,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.9
 [DPF Live Analytics](docs/versions/v2.3.9.md): four EGT channels, HA and Hermes history.
+
+## v2.3.10
+[Experimental regeneration monitoring](docs/versions/v2.3.10.md): offline evidence analysis, optional volatile profile arm.

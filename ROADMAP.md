@@ -56,3 +56,6 @@ Check standard PID support before physical decoding; validate sensor layouts and
 
 ## v2.3.9
 EGT monitoring and history. Validate full cycle before regeneration inference; auto profile and adaptation remain deferred.
+
+## v2.3.10
+Validate optional profile and offline hypotheses on normal driving. Pressure, verified regeneration state, ODX and adaptation remain unresolved.

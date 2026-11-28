@@ -47,3 +47,6 @@
 
 ## v2.3.9
 [v2.3.9-dpf-live-analytics](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.9-dpf-live-analytics) — [notes](docs/versions/v2.3.9.md). Validation pending.
+
+## v2.3.10
+[v2.3.10-regeneration-monitoring](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.10-regeneration-monitoring) — [notes](docs/versions/v2.3.10.md). Validation pending.

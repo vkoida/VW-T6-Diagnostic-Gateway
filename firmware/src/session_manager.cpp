@@ -50,7 +50,7 @@ String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";
 String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
 void event(const char* type,JsonObjectConst row){
  if(!mqtt.connected())return;
- DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.9";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3.10";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
  if(msg.overflowed()||measureJson(msg)>1750)return;
  String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
 }
@@ -125,7 +125,7 @@ void readProbe(const Probe& p){
 void begin(bool isDpf){
  stopProfile();extEnabled=false;invalidate();
  research=false;dpf=isDpf;report.clear();dpfProbeIndex=0;started=millis();lastKeep=started;
- report["firmware"]="2.3.9";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
+ report["firmware"]="2.3.10";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
  report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
  if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
  if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
@@ -151,7 +151,7 @@ void researchRead(uint16_t did){
 void beginResearch(){
  stopProfile();extEnabled=false;invalidate();
  research=true;dpf=false;report.clear();researchCursor=0;started=millis();
- report["firmware"]="2.3.9";report["scope"]="engine_adaptation_research";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
+ report["firmware"]="2.3.10";report["scope"]="engine_adaptation_research";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
  report["started_uptime_ms"]=started;report["requested_mode"]="default";report["security_access"]="not_configured";report["adaptation_enabled"]=false;
  report["hardware_matches"]=false;report["supplier_software_matches"]=false;report["dataset_version_verified"]=false;report["write_channel_verified"]=false;report["ash_units_verified"]=false;report["asam_dataset_candidate"]="EV_ECM20TDI03004L906056KG";report["asam_dataset_verified"]=false;
  report.createNestedArray("journal");report.createNestedObject("identification");report.createNestedObject("parameters");
@@ -164,7 +164,7 @@ void beginResearch(){
 void serviceWorksheet(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  web.send(200,"text/html; charset=utf-8",R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DPF service worksheet</title><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}label{display:block;margin:10px 0}input,textarea,select,button{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}input[type=number]{width:160px}textarea{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #ddd}</style>
-<a href="/">Home</a> | <a href="/adaptation-research">Adaptation research</a><h1>DPF Service Worksheet v2.3.9</h1>
+<a href="/">Home</a> | <a href="/adaptation-research">Adaptation research</a><h1>DPF Service Worksheet v2.3.10</h1>
 <p>Offline maintenance record. Nothing on this page is transmitted to the vehicle. Enter actual measurements only. No value is recommended or authorized.</p>
 <section><h2>Physical service</h2><label>Service date <input id="date" type="date"></label><label>Service type <select id="type"><option value="">Not specified</option><option value="cleaned">Removed and cleaned</option><option value="replaced">Replaced</option><option value="other">Other</option></select></label>
 <label>Pressure before cleaning (mbar) <input id="beforePressure" type="number" step="any"></label><label>Pressure after cleaning (mbar) <input id="afterPressure" type="number" step="any"></label><label>Bench test flow and conditions <textarea id="conditions" maxlength="1000"></textarea></label>
@@ -186,7 +186,7 @@ function comparable(a,b){return a&&b&&a.status==='candidate_only'&&b.status==='c
 for(const id of ['first','second'])el(id).onchange=()=>{comparison=null;el('comparison').textContent='Files changed; run comparison again.';};
 el('compare').onclick=async()=>{comparison=null;try{const a=await load('first'),b=await load('second');if(a.report_id===b.report_id)throw Error('Select different reports');const rows=keys.map(k=>{const x=a.parameters[k],y=b.parameters[k];return {parameter:k,before:x||null,after:y||null,delta:comparable(x,y)?y.candidate_value-x.candidate_value:null};});comparison={before:snapshot(a),after:snapshot(b),rows,experimental:true,same_vehicle_user_responsibility:true};el('comparison').textContent=rows.map(r=>r.parameter+': '+(r.before?.candidate_value??'unavailable')+' -> '+(r.after?.candidate_value??'unavailable')+'; delta '+(r.delta===null?'not comparable':r.delta.toFixed(3))).join('\n');}catch(e){el('comparison').textContent=e.message;}};
 function number(id){const s=el(id).value;if(s==='')return null;const n=Number(s);if(!Number.isFinite(n)||!el(id).checkValidity())throw Error('Invalid measurement: '+id);return n;}
-el('export').onclick=()=>{try{const d={schema:'t6_dpf_service_worksheet_v1',firmware:'2.3.9',exported_at_utc:new Date().toISOString(),service_date:el('date').value||null,service_type:el('type').value||null,measurements_user_supplied:{bench_before_mbar:number('beforePressure'),bench_after_mbar:number('afterPressure'),bench_conditions:el('conditions').value,engine_off_mbar:number('offPressure'),warm_idle_mbar:number('idlePressure'),rpm_2500_mbar:number('rpmPressure'),residual_ash_g:number('residual'),proposed_ash_g:number('target'),evidence:el('evidence').value},comparison,adaptation_performed:false,authorization_configured:false,write_channel_verified:false};const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='t6-dpf-service-worksheet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('message').textContent='Worksheet export requested. No ECU action.';}catch(e){el('message').textContent=e.message;}};
+el('export').onclick=()=>{try{const d={schema:'t6_dpf_service_worksheet_v1',firmware:'2.3.10',exported_at_utc:new Date().toISOString(),service_date:el('date').value||null,service_type:el('type').value||null,measurements_user_supplied:{bench_before_mbar:number('beforePressure'),bench_after_mbar:number('afterPressure'),bench_conditions:el('conditions').value,engine_off_mbar:number('offPressure'),warm_idle_mbar:number('idlePressure'),rpm_2500_mbar:number('rpmPressure'),residual_ash_g:number('residual'),proposed_ash_g:number('target'),evidence:el('evidence').value},comparison,adaptation_performed:false,authorization_configured:false,write_channel_verified:false};const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='t6-dpf-service-worksheet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('message').textContent='Worksheet export requested. No ECU action.';}catch(e){el('message').textContent=e.message;}};
 </script>)HTML");
 }
 // Read-only evidence manifest for an offline diagnostic database.
@@ -194,7 +194,7 @@ void evidenceJson(){
  if(!auth())return;
  web.sendHeader("Cache-Control","no-store");
  DynamicJsonDocument d(8192);
- d["schema"]="t6_diagnostic_evidence_v1";d["firmware"]="2.3.9";
+ d["schema"]="t6_diagnostic_evidence_v1";d["firmware"]="2.3.10";
  d["source"]="cached research report; no live query";
  d["report_id"]=researchReport["report_id"];d["report_status"]=researchReport["status"];
  d["default_confirmed"]=researchReport["default_confirmed"];
@@ -218,7 +218,7 @@ void evidenceJson(){
 }
 void evidencePage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a> | <a href='/adaptation-research'>Research</a><h1>Diagnostic Evidence v2.3.9</h1>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a> | <a href='/adaptation-research'>Research</a><h1>Diagnostic Evidence v2.3.10</h1>";
  h+="<section><p>Cached report: "+esc(String(researchReport["report_id"]|"None"))+"; status: "+esc(String(researchReport["status"]|"Not tested"))+"</p><p>ASAM: "+esc(String(researchReport["asam_dataset_reported"]|"Unavailable"))+"</p><p>Read-only evidence. No database or authorization is loaded into ECU. No new CAN request.</p><a href='/diagnostic-evidence/report.json'>Export diagnostic evidence JSON</a></section>";
  h+="<section><h2>Read candidates</h2><table><tr><th>DID</th><th>Label</th><th>Raw observation</th></tr>";
  for(const auto& p:probes){char did[5];snprintf(did,sizeof(did),"%04X",p.did);h+="<tr><td>"+String(did)+"</td><td>"+esc(String(p.label))+"</td><td>"+esc(String(researchReport["parameters"][p.label]["raw_hex"]|"Not observed"))+"</td></tr>";}
@@ -227,7 +227,7 @@ void evidencePage(){
 }
 void researchPage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}button{padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href='/'>Home</a> | <a href='/dpf-service'>DPF service</a> | <a href='/dpf-worksheet'>Service worksheet</a><h1>Adaptation Research v2.3.9</h1>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}button{padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href='/'>Home</a> | <a href='/dpf-service'>DPF service</a> | <a href='/dpf-worksheet'>Service worksheet</a><h1>Adaptation Research v2.3.10</h1>";
  h+="<section><b>"+esc(researchResult)+"</b><p>Park, parking brake, ignition on, engine off. Read-only research. No security access request or write.</p><form method='post' action='/adaptation-research/read'><input type='hidden' name='token' value='"+token+"'><button "+String(running?"disabled":"")+">Read ECU identity and DPF baseline</button></form></section>";
  h+="<section><h2>Authorization and adaptation</h2><p>Security Access: not configured (actual ECU lock state unknown).</p><p>IDE07903: address, encoding, conditions and authorization not verified.</p><button disabled>Authorize</button> <button disabled>Write Ash Mass</button><p>406C is a read candidate only. No reset or regeneration.</p></section>";
  h+="<section><h2>ECU identity verification</h2><p>ASAM: "+esc(String(researchReport["asam_dataset_reported"]|"Unavailable"))+"; match: "+String(researchReport["asam_dataset_verified"].as<bool>()?"yes":"no")+"; hardware: "+String(researchReport["hardware_matches"].as<bool>()?"match":"unverified")+"; supplier software: "+String(researchReport["supplier_software_matches"].as<bool>()?"match":"unverified")+"</p><p>Dataset revision and service procedure not verified.</p></section><section><h2>Original Ash candidate</h2>";
@@ -243,7 +243,7 @@ void researchPage(){
 void page(bool isDpf){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
- h+=isDpf?"<h1>DPF Service Manager v2.3.9</h1>":"<h1>Diagnostic Session Manager v2.3.9</h1>";
+ h+=isDpf?"<h1>DPF Service Manager v2.3.10</h1>":"<h1>Diagnostic Session Manager v2.3.10</h1>";
  DynamicJsonDocument& view=isDpf?dpfReport:sessionReport;
  String viewResult=isDpf?dpfResult:sessionResult;
  h+="<section><b>"+esc(viewResult)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";

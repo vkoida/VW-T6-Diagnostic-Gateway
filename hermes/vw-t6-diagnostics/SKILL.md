@@ -17,3 +17,6 @@ Report time window, receipt freshness, sample counts, gaps, experimental mapping
 
 ## Firmware v2.3.9
 Four standard PID 78 EGT channels egt_b1s1–4 are available via HA and SQLite trend after updating collector. Physical locations unverified. Correlate with soot trends, but do not declare regeneration based on temperature alone. Profile is still owner-started while parked. No writes.
+
+## Firmware v2.3.10
+Use `.venv/bin/python regen_analysis.py --db /opt/data/t6-analytics/history.sqlite3 --hours 168` for possible regeneration completion evidence only. Never assert actual regeneration, absence of regeneration or exact cycle start/end. No vehicle commands. Owner alone can arm optional volatile automatic profile locally while parked, after verifying ignition-switched power. Do not arm it on behalf of user.

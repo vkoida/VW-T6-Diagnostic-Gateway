@@ -68,3 +68,7 @@
 ## v2.3.9
 - Decode standard PID78, four EGT channels, web graph, MQTT discovery and SQLite history.
 - C++ and Python test vectors from observed vehicle response.
+
+## v2.3.10
+- Local opt-in profile arm within active session, disarm on existing stops.
+- Offline possible regeneration completion analysis and tests; collector compatibility.
