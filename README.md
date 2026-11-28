@@ -70,3 +70,6 @@ Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchange
 
 ## v2.4.2
 [Gateway research and ECU inventory](docs/versions/v2.4.2.md) — expanded candidate links, observed ECU catalog and local scan archive. Gateway installation list remains unresolved.
+
+## v2.4.3
+[Multi-ECU Diagnostics](docs/versions/v2.4.3.md) — individual scan, hardware/supplier candidates, ten-module catalog, cached report collector. Coding and DTC snapshots deferred.

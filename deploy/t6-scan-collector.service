@@ -1,0 +1,19 @@
+[Unit]
+Description=VW T6 cached scan report collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sollen
+EnvironmentFile=/etc/t6-scan-collector.env
+WorkingDirectory=/opt/t6-analytics/hermes/vw-t6-diagnostics
+ExecStart=/usr/bin/python3 scan_collector.py --folder /home/sollen/hermes-vehicle/data/t6-analytics/scans
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,7 +1,7 @@
 {
   "schema": "t6_vehicle_catalog_v1",
-  "source_report": "75ad57c0-2308f7a5",
-  "firmware": "2.4.1",
+  "source_report": "2502946-1d4b3ede",
+  "firmware": "2.4.2",
   "installation_list_verified": false,
   "modules": [
     {
@@ -84,6 +84,15 @@
       "asam": "EV_AuxilParkiHeateWOST5G2",
       "tx": 1898,
       "rx": 2004
+    },
+    {
+      "address": "55",
+      "label": "Headlight regulation",
+      "part": "6R0907357C",
+      "software": "0050",
+      "asam": "EV_HeadlRegulVWLWRCC",
+      "tx": 1876,
+      "rx": 1982
     }
   ],
   "unanswered": [
@@ -93,7 +102,15 @@
     "56",
     "5F",
     "69",
-    "22"
+    "22",
+    "22-alt",
+    "44",
+    "65",
+    "6C",
+    "42",
+    "52",
+    "0D",
+    "78"
   ],
   "note": "Observed responses only; not a gateway installation list."
 }

@@ -188,8 +188,8 @@ bool readSensorResearch(uint16_t did,uint8_t* out,size_t& len){
 }
 
 bool readVehicleScan(size_t target,uint8_t kind,uint8_t* out,size_t& len,ScanTransportInfo& info){
- len=0;if(target>=SCAN_TARGET_COUNT||kind>3)return false;
- const uint8_t requests[][3]={{0x22,0xF1,0x87},{0x22,0xF1,0x89},{0x19,0x02,0x2F},{0x22,0xF1,0x9E}};
+ len=0;if(target>=SCAN_TARGET_COUNT||kind>5)return false;
+ const uint8_t requests[][3]={{0x22,0xF1,0x87},{0x22,0xF1,0x89},{0x19,0x02,0x2F},{0x22,0xF1,0x9E},{0x22,0xF1,0x91},{0x22,0xF1,0x8A}};
  return exchange(requests[kind],3,out,len,scanTargets[target].tx,scanTargets[target].rx,&info);
 }
 bool scanPhysicalStationary(){
