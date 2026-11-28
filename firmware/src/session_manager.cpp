@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <WebServer.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
@@ -9,16 +10,28 @@
 extern WebServer web;
 extern PubSubClient mqtt;
 extern String token;
-extern bool active,canOK,scanning,updating,rebootPending,paused,extEnabled;
+extern bool active,canOK,scanning,updating,rebootPending,paused,extEnabled,autoAttempted;
 extern uint32_t lastEcuReply;
 extern bool otaAuth();
 extern void stopProfile();
 extern void invalidate();
 extern void stopSession(const char*);
-extern bool autoAttempted;
 namespace {
-bool running=false;
-uint32_t started=0;
+constexpr uint32_t LIMIT_MS=18000, KEEPALIVE_MS=1200;
+struct Probe {uint16_t did; const char* label; uint8_t width; float scale; const char* unit;};
+constexpr Probe probes[]={
+ {0x406C,"ash_candidate",2,0.01f,"g"},
+ {0x208B,"soot_calculated_candidate",2,0.01f,"g"},
+ {0x208C,"soot_measured_candidate",2,0.01f,"g"},
+ {0x208D,"distance_since_regen_candidate",2,0.1f,"km"},
+ {0x2089,"time_since_regen_candidate",2,1.0f,"min"},
+ {0x20D8,"fuel_since_regen_candidate",2,0.01f,"L"},
+ {0x207D,"regen_duration_candidate",2,1.0f,"s"}};
+constexpr size_t COUNT=sizeof(probes)/sizeof(probes[0]);
+DynamicJsonDocument report(12288);
+bool running=false,dpf=false;
+uint32_t started=0,lastKeep=0;
+size_t index=0;
 String result="Not tested";
 bool allowed(){return active&&canOK&&!scanning&&!updating&&!rebootPending&&!paused&&mqtt.connected()&&WiFi.status()==WL_CONNECTED;}
 bool stopped(){
@@ -26,41 +39,121 @@ bool stopped(){
  return allowed()&&readAdvancedObd(1,0x0C,p,n)&&diagcodec::value(p,n,1,0x0C,2,v)&&v==0
  &&readAdvancedObd(1,0x0D,p,n)&&diagcodec::value(p,n,1,0x0D,1,v)&&v==0;
 }
+String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";for(size_t i=0;i<n;i++){h+=d[p[i]>>4];h+=d[p[i]&15];}return h;}
+String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
+void event(const char* type,JsonObjectConst row){
+ if(!mqtt.connected())return;
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.3";msg["started_uptime_ms"]=started;msg["data"].set(row);
+ if(msg.overflowed()||measureJson(msg)>1750)return;
+ String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
+}
+void log(const char* request,bool got,const uint8_t* p,size_t n){
+ if(report["journal"].size()>=40)return;
+ auto row=report["journal"].createNestedObject();row["request"]=request;row["uptime_ms"]=millis();row["raw_hex"]=hex(p,n);
+ row["received"]=got;
+ if(got&&n>=3&&p[0]==0x7F){row["nrc"]=p[2];}
+}
 bool session(uint8_t sub){
- uint8_t p[256];size_t n=0;
- bool ok=serviceSessionRequest(sub,p,n);
- if(ok&&n>=2&&p[0]==0x50&&p[1]==sub){lastEcuReply=millis();return true;}
- if(ok&&n>=3&&p[0]==0x7F&&p[1]==0x10)result+=" NRC 0x"+String(p[2],HEX);
- else result+=" no confirmed response";
+ uint8_t p[256]={};size_t n=0;bool got=serviceSessionRequest(sub,p,n);
+ log(sub==1?"1001":"1003",got,p,n);
+ if(got&&n>=2&&p[0]==0x50&&p[1]==sub){lastEcuReply=millis();return true;}
  return false;
 }
-void closeSession(){
- running=false;
- if(allowed()&&session(1)){result+="; default session confirmed";return;}
- result+="; default unconfirmed, polling stopped";
- autoAttempted=true;stopSession("Service session return unconfirmed");
+bool keep(){
+ uint8_t p[256]={};size_t n=0;bool got=serviceTesterPresent(p,n);log("3E00",got,p,n);
+ if(got&&n==2&&p[0]==0x7E&&p[1]==0){lastEcuReply=millis();lastKeep=millis();return true;}return false;
+}
+void closeSession(const char* why){
+ running=false;result=why;
+ bool ok=allowed()&&session(1);
+ report["default_confirmed"]=ok;report["completed_uptime_ms"]=millis();
+ report["status"]=ok?why:"default_unconfirmed";
+ result+=ok?"; default session confirmed":"; default unconfirmed, polling stopped";
+ if(dpf)event("finished",report.as<JsonObjectConst>());
+ if(!ok){autoAttempted=true;stopSession("DPF service return unconfirmed");}
 }
 bool auth(){if(otaAuth())return true;web.requestAuthentication();return false;}
+bool postAuth(){if(!auth())return false;if(web.arg("token")!=token){web.send(403,"text/plain","Invalid token");return false;}return true;}
+void redirect(const char* path){web.sendHeader("Location",path);web.send(303,"text/plain","");}
+bool identity(){
+ String part,sw;
+ bool a=readExtended(2,part),b=readExtended(3,sw);
+ report["ecu_part_hex"]=part;report["ecu_software_hex"]=sw;
+ bool ok=a&&b&&part=="30344C3930363035364B47"&&sw=="36313638";
+ report["identity_matches"]=ok;return ok;
+}
+void readProbe(const Probe& p){
+ uint8_t bytes[256]={};size_t n=0;bool got=serviceDpfRead(p.did,bytes,n);
+ char did[5];snprintf(did,sizeof(did),"%04X",p.did);
+ String req=String("22")+did;log(req.c_str(),got,bytes,n);
+ auto row=report["parameters"].createNestedObject(p.label);
+ row["did"]=did;row["raw_hex"]=hex(bytes,n);row["experimental"]=true;row["candidate_value"]=nullptr;row["unit"]=p.unit;
+ if(!got)row["status"]="no_response";
+ else if(n>=3&&bytes[0]==0x7F&&bytes[1]==0x22){row["status"]="negative_response";row["nrc"]=bytes[2];}
+ else if(n<3||bytes[0]!=0x62||bytes[1]!=(p.did>>8)||bytes[2]!=(p.did&255))row["status"]="unexpected_response";
+ else{
+  lastEcuReply=millis();row["payload_bytes"]=n-3;
+  if(n!=3+p.width)row["status"]="unverified_width";
+  else{uint32_t raw=0;for(size_t i=3;i<n;i++)raw=(raw<<8)|bytes[i];row["raw_integer"]=raw;
+   if(raw==0xFFFF)row["status"]="sentinel_or_limit";
+   else{row["status"]="candidate_only";row["candidate_value"]=raw*p.scale;}}
+ }
+ event(p.label,row);
+}
+void begin(bool isDpf){
+ stopProfile();extEnabled=false;invalidate();
+ report.clear();dpf=isDpf;index=0;started=millis();lastKeep=started;
+ report["firmware"]="2.3";report["scope"]="engine_dpf_read_only";report["started_uptime_ms"]=started;
+ report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
+ if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
+ if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
+ if(!session(3)){closeSession("extended session not confirmed");return;}
+ started=millis();lastKeep=started;running=true;result="Extended session accepted";report["status"]="running";
+}
+void page(bool isDpf){
+ if(!auth())return;web.sendHeader("Cache-Control","no-store");
+ String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
+ h+=isDpf?"<h1>DPF Service Manager v2.3</h1>":"<h1>Diagnostic Session Manager v2.3</h1>";
+ h+="<section><b>"+esc(result)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";
+ if(running)h+="<p>Elapsed: "+String((millis()-started)/1000)+" s</p>";
+ String base=isDpf?"/dpf-service":"/service-session";
+ h+="<form method='post' action='"+base+"/test'><input type='hidden' name='token' value='"+token+"'><button "+String(running?"disabled":"")+">"+String(isDpf?"Read DPF candidates":"Test extended session")+"</button></form>";
+ if(running)h+="<form method='post' action='/dpf-service/stop'><input type='hidden' name='token' value='"+token+"'><button>Return to default</button></form>";
+ h+="</section>";
+ if(isDpf){
+  h+="<p class='warning'>DID labels, widths and formulas are experimental. 406C is not a verified adaptation channel. No ash reset or write.</p><table><tr><th>Parameter</th><th>Raw</th><th>Candidate</th><th>Status</th></tr>";
+  for(JsonPairConst item:report["parameters"].as<JsonObjectConst>()){
+   auto r=item.value().as<JsonObjectConst>();String val=r["candidate_value"].isNull()?"Unavailable":String(r["candidate_value"].as<float>(),3)+" "+String(r["unit"]|"");
+   h+="<tr><td>"+esc(String(item.key().c_str()))+"</td><td>"+esc(String(r["raw_hex"]|""))+"</td><td>"+esc(val)+"</td><td>"+esc(String(r["status"]|""))+"</td></tr>";
+  }
+  h+="</table><p><a href='/dpf-service/report.json'>Export JSON / raw backup</a></p>";
+ }
+ String json;serializeJsonPretty(report,json);h+="<details><summary>Diagnostic journal</summary><pre>"+esc(json)+"</pre></details>";
+ if(running)h+="<script>setTimeout(()=>location.reload(),1500)</script>";
+ web.send(200,"text/html; charset=utf-8",h);
+}
 }
 bool sessionBusy(){return running;}
-void sessionCancel(){if(running){running=false;result+="; interrupted, ECU session state unknown";autoAttempted=true;}}
+void sessionCancel(){
+ if(running){running=false;report["status"]="interrupted";report["default_confirmed"]=false;result="Interrupted; ECU session state unknown";autoAttempted=true;}
+}
 bool sessionPoll(uint32_t now){
  if(!running)return false;
- if(!allowed()||now-started>=3000){closeSession();return true;}
+ if(!allowed()||now-started>=LIMIT_MS){closeSession("session timeout or connection loss");return true;}
+ if(!dpf&&now-started>=3000){closeSession("Extended session accepted");return true;}
+ if(now-lastKeep>=KEEPALIVE_MS){if(!keep())closeSession("Tester Present failed");return true;}
+ if(dpf){
+  if(index>=COUNT){closeSession("DPF read finished");return true;}
+  if(!stopped()){closeSession("Stationary check failed");return true;}
+  readProbe(probes[index++]);
+ }
  return true;
 }
 void sessionRoutes(){
- web.on("/service-session",HTTP_GET,[](){
-  if(!auth())return;web.sendHeader("Cache-Control","no-store");
-  String h="<meta charset='utf-8'><h1>v2.2 Diagnostic Session Manager</h1><p>Engine only. Park, engine off, ignition on. Extended session test returns to default after 3 seconds. No key requests, no adaptation or coding.</p><p>"+result+"</p><form method='post' action='/service-session/test'><input type='hidden' name='token' value='"+token+"'><button>Test extended session</button></form><p>Security Access: locked / not configured. ECU-specific authorized procedure required.</p><a href='/'>Back</a>";
-  web.send(200,"text/html; charset=utf-8",h);
- });
- web.on("/service-session/test",HTTP_POST,[](){
-  if(!auth())return;
-  if(web.arg("token")!=token||running||advancedBusy()||!stopped()){web.send(403,"text/plain","Stopped engine and active diagnostic connection required");return;}
-  stopProfile();extEnabled=false;invalidate();result="Extended session";
-  if(session(3)){running=true;started=millis();result+=" accepted";}
-  else closeSession();
-  web.sendHeader("Location","/service-session");web.send(303,"text/plain","");
- });
+ web.on("/service-session",HTTP_GET,[](){page(false);});
+ web.on("/dpf-service",HTTP_GET,[](){page(true);});
+ web.on("/dpf-service/report.json",HTTP_GET,[](){if(!auth())return;web.sendHeader("Cache-Control","no-store");web.sendHeader("Content-Disposition","attachment; filename=t6-dpf-service.json");String json;serializeJsonPretty(report,json);web.send(200,"application/json",json);});
+ web.on("/service-session/test",HTTP_POST,[](){if(!postAuth())return;if(running||advancedBusy()||!stopped()){web.send(409,"text/plain","Stationary active ECU required");return;}begin(false);redirect("/service-session");});
+ web.on("/dpf-service/test",HTTP_POST,[](){if(!postAuth())return;if(running||advancedBusy()||!stopped()){web.send(409,"text/plain","Stationary active ECU required");return;}begin(true);redirect("/dpf-service");});
+ web.on("/dpf-service/stop",HTTP_POST,[](){if(!postAuth())return;if(running)closeSession("Manual stop");redirect("/dpf-service");});
 }

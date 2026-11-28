@@ -131,3 +131,12 @@ bool serviceSessionRequest(uint8_t sub,uint8_t* out,size_t& len){
  const uint8_t req[]={0x10,sub};
  return exchange(req,2,out,len);
 }
+
+bool serviceTesterPresent(uint8_t* out,size_t& len){
+ len=0;const uint8_t req[]={0x3E,0x00};return exchange(req,2,out,len);
+}
+bool serviceDpfRead(uint16_t did,uint8_t* out,size_t& len){
+ len=0;
+ switch(did){case 0x406C:case 0x208B:case 0x208C:case 0x208D:case 0x2089:case 0x20D8:case 0x207D:break;default:return false;}
+ const uint8_t req[]={0x22,(uint8_t)(did>>8),(uint8_t)did};return exchange(req,3,out,len);
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3 read-only preview
+- DPF service page, identity check, fixed candidate reads, raw JSON journal.
+- Bounded session and Tester Present; no Security Access or ash writes.
+
 ## v2.2
 - Readable diagnostic tables, P0674 description and NRC labels.
 - Local JSON archive with UTC import timestamp and comparison.

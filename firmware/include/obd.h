@@ -24,3 +24,6 @@ bool readAdvancedObd(uint8_t service,uint8_t pid,uint8_t* out,size_t& len);
 bool clearEngineDtc(uint8_t* out,size_t& len);
 
 bool serviceSessionRequest(uint8_t sub,uint8_t* out,size_t& len);
+
+bool serviceTesterPresent(uint8_t* out,size_t& len);
+bool serviceDpfRead(uint16_t did,uint8_t* out,size_t& len);

@@ -17,3 +17,6 @@
 
 ## v2.2
 [v2.2-session-manager](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.2-session-manager) — [description](docs/versions/v2.2.md). CI and hardware verification pending.
+
+## v2.3
+[v2.3-dpf-service-manager](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3-dpf-service-manager) — [description](docs/versions/v2.3.md). CI and hardware pending.

@@ -26,3 +26,6 @@ CI не заменяет тест на автомобиле. Сначала чт
 
 ## v2.2 scope update
 Session test implemented; Security Access authorization remains pending documented ECU-specific procedure. Automatic archive collection and full DTC dictionary remain future work. v2.3 ash adaptation gated on verified procedure.
+
+## v2.3 update
+Read-only DPF service preview implemented. Validate session and candidate responses on KG/6168. Ash adaptation remains gated on documented procedure and authorization; no experimental write.
