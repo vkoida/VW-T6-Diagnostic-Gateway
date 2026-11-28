@@ -41,3 +41,6 @@
 
 ## v2.3.7
 [v2.3.7-diagnostic-evidence](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.7-diagnostic-evidence) — [notes](docs/versions/v2.3.7.md). Build and vehicle validation pending.
+
+## v2.3.8
+[v2.3.8-standard-dpf-evidence](https://github.com/vkoida/VW-T6-Diagnostic-Gateway/tree/v2.3.8-standard-dpf-evidence) — [notes](docs/versions/v2.3.8.md). CI and vehicle validation pending.

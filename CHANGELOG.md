@@ -60,3 +60,7 @@
 - Authenticated cached diagnostic evidence view and JSON export, retaining experimental mapping labels and raw observations.
 - Include HA/Hermes v1.3 integration, collector accepts 2.3.7.
 - No new authorization or write capabilities.
+
+## v2.3.8
+- Advertised-only standard Mode 01 PID 78–7C raw evidence; bounded polling and cached JSON.
+- Existing DPF history collector accepts 2.3.8. No automatic profile or adaptation writes.

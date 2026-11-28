@@ -50,3 +50,6 @@ Record actual cleaning measurements and compare diagnostic snapshots. Actual ada
 
 ## v2.3.7
 Evidence manifest for future offline diagnostic description comparison. Offline ODX importer not implemented; acquire licensed data and approved service procedure first. Actual adaptation remains blocked.
+
+## v2.3.8
+Check standard PID support before physical decoding; validate sensor layouts and collect full cycle. Auto profile, offline ODX importer and adaptation remain deferred.

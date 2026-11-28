@@ -37,3 +37,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.7
 [Diagnostic evidence export](docs/versions/v2.3.7.md), includes HA/Hermes v1.3 integration. No adaptation writes.
+
+## v2.3.8
+[Standard OBD DPF evidence](docs/versions/v2.3.8.md), authenticated `/api/dpf-standard`, raw only, existing profile manual.

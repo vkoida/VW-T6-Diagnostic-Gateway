@@ -29,3 +29,5 @@ bool serviceTesterPresent(uint8_t* out,size_t& len);
 bool serviceDpfRead(uint16_t did,uint8_t* out,size_t& len);
 
 bool serviceIdentityRead(uint16_t did,uint8_t* out,size_t& len);
+
+bool readDpfStandardPid(uint8_t pid,uint8_t* out,size_t& len);
