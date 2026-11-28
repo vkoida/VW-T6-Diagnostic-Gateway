@@ -65,3 +65,6 @@ Validate PID73 availability and standard pressure evidence; acquire exact licens
 
 ## v2.3.12
 Compare sourced candidate raw responses at engine off and idle, then seek exact ECU mapping; no ash adaptation until verified.
+
+## v2.3.13
+Compare default/extended evidence and verify return; acquire exact dataset before adaptation.

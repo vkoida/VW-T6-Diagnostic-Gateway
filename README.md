@@ -52,3 +52,6 @@ Authenticated read-only identity and Ash candidate export at `/adaptation-resear
 
 ## v2.3.12
 [Extended UDS Sensor Research](docs/versions/v2.3.12.md): eight sourced fixed read candidates, cached report.
+
+## v2.3.13
+[Diagnostic Session Research](docs/versions/v2.3.13.md), default/extended comparison of eight fixed read candidates.

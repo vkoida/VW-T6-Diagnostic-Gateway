@@ -80,3 +80,7 @@
 ## v2.3.12
 - Eight sourced read-only candidate DIDs, guarded one-shot research and RAW/NRC export.
 - Collector compatibility; no new physical mappings or writes.
+
+## v2.3.13
+- Guarded default/extended session comparison, Tester Present, raw report and return verification.
+- Catalog evidence 10F1 positive; physical mapping unverified. Collector compatibility.

@@ -26,3 +26,6 @@ Use cached `/api/dpf-pressure` locally with owner authorization; Hermes uses SQL
 
 ## Firmware v2.3.12
 Owner-only `/sensor-research` performs eight fixed candidate reads. Interpret exported JSON as raw evidence only; positive response does not verify semantics. No write, no new session transition. No automated research from Hermes.
+
+## Firmware v2.3.13
+Owner-only /sensor-session compares eight fixed read candidates in default and extended sessions. Engine must remain off; no ordinary OBD polling in extended. Interpret report as raw evidence only. Never initiate sessions on behalf of owner. 10F1 positive in v2.3.12, meaning unverified.

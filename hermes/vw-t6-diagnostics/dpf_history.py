@@ -19,7 +19,7 @@ def open_db(path):
     return db
 def parse(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8","2.3.9","2.3.10","2.3.11","2.3.12") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8","2.3.9","2.3.10","2.3.11","2.3.12","2.3.13") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
     name=d.get("name")
     if name not in DIDS or d.get("did")!=DIDS[name]: return None
     raw=d.get("response_hex","")
@@ -32,7 +32,7 @@ def parse(payload):
     return (now(),name,raw,val if valid else None,str(d.get("unit",""))[:20],int(valid),scale,offset,int(d.get("uptime_ms",0)))
 def parse_egt(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.9","2.3.10","2.3.11","2.3.12") or d.get("pid")!="78" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168":return []
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.9","2.3.10","2.3.11","2.3.12","2.3.13") or d.get("pid")!="78" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168":return []
     raw=d.get("raw_hex","")
     if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw):return []
     p=bytes.fromhex(raw)
@@ -45,7 +45,7 @@ def parse_egt(payload):
     return rows
 def parse_pressure(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.11","2.3.12") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("pid") not in PRESSURE_NAMES:return []
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.11","2.3.12","2.3.13") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("pid") not in PRESSURE_NAMES:return []
     pid=d["pid"];raw=d.get("raw_hex","")
     if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw):return []
     p=bytes.fromhex(raw)
