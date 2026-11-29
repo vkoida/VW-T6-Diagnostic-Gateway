@@ -76,3 +76,6 @@ Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchange
 
 ## v2.4.4
 [Vehicle Health integration](docs/versions/v2.4.4.md) — firmware remains v2.4.3; archive-based health, MQTT discovery, HA example dashboard and read-only Hermes. Prior branches preserved.
+
+## v2.4.5
+[Adaptive AUTO DPF](docs/versions/v2.4.5.md) — default-on persistent local control, slower normal and unchanged requested heated intervals, no new diagnostic writes.

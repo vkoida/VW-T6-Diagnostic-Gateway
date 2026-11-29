@@ -50,3 +50,6 @@ Catalog has 10 observed modules including 55. Owner may select one known module 
 
 ## Integration v2.4.4 — Vehicle Health
 Read-only: `python3 /opt/data/skills/vw-t6-diagnostics/vehicle_health.py`. Merges archived full and individual reports by file mtime, not ECU time. Stale after 24h; no matching DTC is not healthy guarantee. Unsupported flags unknown. No-response is historical only. For repair information use workshop_kb.py search/page; do not infer OEM DTC meaning. Agent must never run health_mqtt.py or publish MQTT, operate collectors or initiate diagnostics. Host service publishes archive-derived health only.
+
+## Firmware v2.4.5
+Persistent AUTO DPF default ON on ignition-switched installation; local admin toggle only. Automatic schedule fixed, manual profile calibration/settings preserved. Temperature hint is not verified regeneration. History collector accepts 2.4.5. Hermes remains read-only.
