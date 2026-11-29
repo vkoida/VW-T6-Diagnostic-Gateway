@@ -53,3 +53,6 @@ Read-only: `python3 /opt/data/skills/vw-t6-diagnostics/vehicle_health.py`. Merge
 
 ## Firmware v2.4.5
 Persistent AUTO DPF default ON on ignition-switched installation; local admin toggle only. Automatic schedule fixed, manual profile calibration/settings preserved. Temperature hint is not verified regeneration. History collector accepts 2.4.5. Hermes remains read-only.
+
+## v2.4.6 signed soot candidate
+DID 208C is interpreted as signed big-endian int16, experimentally; FF04 at scale 0.01 is -2.52 g. FFFF remains unavailable conservatively. History summary and trend reinterpret old valid raw samples without changing SQLite records. Never diagnose a physical negative soot mass or use this as a service authorization. Existing regen_analysis.py remains hypothesis-only.

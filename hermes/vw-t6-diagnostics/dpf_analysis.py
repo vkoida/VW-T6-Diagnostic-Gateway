@@ -3,6 +3,7 @@
 import argparse, datetime as dt, json, math, sqlite3
 from pathlib import Path
 from statistics import median
+from dpf_value import normalize_rows
 
 NAMES=("dpf_soot_calc","dpf_soot_measured","dpf_distance","dpf_time","dpf_fuel","dpf_ash","dpf_regen_duration","ecu_odometer","egt_b1s1","egt_b1s2","egt_b1s3","egt_b1s4","exhaust_pressure_b1","dpf_delta_b1","dpf_delta_b2")
 def analyze(db,hours,now=None):
@@ -11,6 +12,7 @@ def analyze(db,hours,now=None):
     result={}
     for name in NAMES:
         rows=db.execute("SELECT observed,raw,value,unit,valid,scale,offset FROM samples WHERE name=? AND observed>=? ORDER BY observed,id",(name,cutoff)).fetchall()
+        rows=normalize_rows(name,rows)
         good=[r for r in rows if r[4] and r[2] is not None and math.isfinite(r[2])]
         variants={(r[3],r[5],r[6]) for r in good}
         comparable=bool(good) and len(variants)==1

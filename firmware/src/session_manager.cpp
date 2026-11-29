@@ -1,3 +1,4 @@
+#include "dpf_value_codec.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <WebServer.h>
@@ -64,7 +65,7 @@ String hex(const uint8_t* p,size_t n){String h;const char* d="0123456789ABCDEF";
 String esc(const String& s){String h=s;h.replace("&","&amp;");h.replace("<","&lt;");h.replace(">","&gt;");return h;}
 void event(const char* type,JsonObjectConst row){
  if(!mqtt.connected())return;
- DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.4.5";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
+ DynamicJsonDocument msg(2048);msg["type"]=type;msg["firmware"]="2.4.6";msg["started_uptime_ms"]=started;msg["report_id"]=report["report_id"];msg["data"].set(row);
  if(msg.overflowed()||measureJson(msg)>1750)return;
  String payload;serializeJson(msg,payload);mqtt.publish("vehicle/t6/diagnostics/dpf_service",payload.c_str(),false);
 }
@@ -130,16 +131,16 @@ void readProbe(const Probe& p){
  else{
   lastEcuReply=millis();row["payload_bytes"]=n-3;
   if(n!=3+p.width)row["status"]="unverified_width";
-  else{uint32_t raw=0;for(size_t i=3;i<n;i++)raw=(raw<<8)|bytes[i];row["raw_integer"]=raw;
-   if((p.width==2&&raw==0xFFFF)||(p.width==3&&raw==0xFFFFFF))row["status"]="sentinel_or_limit";
-   else{row["status"]="candidate_only";row["candidate_value"]=raw*p.scale;}}
+  else{uint32_t raw=0;for(size_t i=3;i<n;i++)raw=(raw<<8)|bytes[i];row["raw_unsigned"]=raw;row["raw_type"]=dpfcodec::type(p.did);int64_t decoded=0;
+   if(!dpfcodec::decode(p.did,raw,p.width,decoded))row["status"]="sentinel_or_limit";
+   else{row["raw_integer"]=decoded;row["status"]="candidate_only";row["candidate_value"]=decoded*p.scale;}}
  }
  if(!research)event(p.label,row);
 }
 void begin(bool isDpf){
  stopProfile();extEnabled=false;invalidate();
  vehicleScan=false;sensorCompare=false;research=false;dpf=isDpf;report.clear();dpfProbeIndex=0;started=millis();lastKeep=started;
- report["firmware"]="2.4.5";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
+ report["firmware"]="2.4.6";report["scope"]=isDpf?"engine_dpf_read_only":"engine_session_test";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);report["requested_mode"]=isDpf?"default":"extended_test";report["started_uptime_ms"]=started;
  report["adaptation_enabled"]=false;report["security_access"]="not_configured";report.createNestedArray("journal");report.createNestedObject("parameters");
  if(isDpf&&!identity()){result="ECU identity mismatch or missing";report["status"]="identity_failed";return;}
  if(!stopped()){result="Fresh stationary check failed";report["status"]="conditions_failed";return;}
@@ -165,7 +166,7 @@ void researchRead(uint16_t did){
 void beginResearch(){
  stopProfile();extEnabled=false;invalidate();
  vehicleScan=false;sensorCompare=false;research=true;dpf=false;report.clear();researchCursor=0;started=millis();
- report["firmware"]="2.4.5";report["scope"]="engine_adaptation_research";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
+ report["firmware"]="2.4.6";report["scope"]="engine_adaptation_research";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
  report["started_uptime_ms"]=started;report["requested_mode"]="default";report["security_access"]="not_configured";report["adaptation_enabled"]=false;
  report["hardware_matches"]=false;report["supplier_software_matches"]=false;report["dataset_version_verified"]=false;report["write_channel_verified"]=false;report["ash_units_verified"]=false;report["asam_dataset_candidate"]="EV_ECM20TDI03004L906056KG";report["asam_dataset_verified"]=false;
  report.createNestedArray("journal");report.createNestedObject("identification");report.createNestedObject("parameters");
@@ -190,7 +191,7 @@ void beginCompare(){
  stopProfile();extEnabled=false;invalidate();
  vehicleScan=false;sensorCompare=true;research=false;dpf=false;report.clear();
  compareCursor=0;comparePhase=0;started=millis();lastKeep=started;compareNext=started;
- report["firmware"]="2.4.5";report["scope"]="engine_sensor_session_comparison";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
+ report["firmware"]="2.4.6";report["scope"]="engine_sensor_session_comparison";report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
  report["status"]="starting";report["default_confirmed"]=false;report["extended_confirmed"]=false;report["mapping_verified"]=false;report["adaptation_enabled"]=false;report["security_access"]="not_configured";report["stationary_rechecked_in_extended"]=false;
  report["started_uptime_ms"]=started;report.createNestedArray("journal");report.createNestedObject("default_reads");report.createNestedObject("extended_reads");
  if(!stopped()){report["status"]="conditions_failed";return;}
@@ -215,7 +216,7 @@ bool comparePoll(uint32_t now){
 }
 void comparePage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px}</style><a href='/'>Home</a><h1>UDS Session Comparison v2.4.5</h1><p>Park, parking brake applied, ignition on, engine OFF throughout. Eight fixed read candidates; no writes or security access. Standard OBD stationary check immediately before extended session; no OBD checks during extended. Do not start engine during test.</p>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px}</style><a href='/'>Home</a><h1>UDS Session Comparison v2.4.6</h1><p>Park, parking brake applied, ignition on, engine OFF throughout. Eight fixed read candidates; no writes or security access. Standard OBD stationary check immediately before extended session; no OBD checks during extended. Do not start engine during test.</p>";
  h+="<form method='post' action='/sensor-session/start'><input type='hidden' name='token' value='"+token+"'><label><input type='checkbox' name='confirm' value='yes' required> Engine will remain OFF</label><p><button>Compare default and extended</button></p></form><form method='post' action='/sensor-session/stop'><input type='hidden' name='token' value='"+token+"'><button>Return to default</button></form><p><a href='/sensor-session/report.json' download='t6-sensor-session.json'>Download JSON</a> <button type='button' id='copyReport'>Copy JSON</button></p><p id='copyStatus'></p><pre id='sessionJson'>";
  String json;serializeJsonPretty(compareReport,json);h+=esc(json)+R"HTML(</pre><script>
 document.getElementById('copyReport').onclick=async()=>{const p=document.getElementById('sessionJson'),s=document.getElementById('copyStatus');try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(p.textContent);}else{const t=document.createElement('textarea');t.value=p.textContent;document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)throw Error('copy denied');}s.textContent='Copied JSON';}catch(e){const r=document.createRange();r.selectNodeContents(p);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);s.textContent='Report selected; use Ctrl+C / Cmd+C.';}};
@@ -225,7 +226,7 @@ document.getElementById('copyReport').onclick=async()=>{const p=document.getElem
 void finishVehicleScan(const char* status){
  running=false;report["status"]=status;report["completed_uptime_ms"]=millis();report["targets_completed"]=scanCursor;result=status;
  if(mqtt.connected()){
-  StaticJsonDocument<512> d;d["firmware"]="2.4.5";d["report_id"]=report["report_id"];d["status"]=status;d["targets_completed"]=scanCursor;d["targets_total"]=scanLimit();d["responded"]=report["responded"];String j;serializeJson(d,j);mqtt.publish("vehicle/t6/diagnostics/vehicle_scan",j.c_str(),false);
+  StaticJsonDocument<512> d;d["firmware"]="2.4.6";d["report_id"]=report["report_id"];d["status"]=status;d["targets_completed"]=scanCursor;d["targets_total"]=scanLimit();d["responded"]=report["responded"];String j;serializeJson(d,j);mqtt.publish("vehicle/t6/diagnostics/vehicle_scan",j.c_str(),false);
  }
 }
 void beginVehicleScan(int selected=-1){
@@ -233,7 +234,7 @@ void beginVehicleScan(int selected=-1){
  stopProfile();extEnabled=false;invalidate();
  vehicleScan=true;sensorCompare=false;research=false;dpf=false;report.clear();
  scanCursor=0;scanKind=0;started=millis();scanNext=started;
- report["schema"]="t6_vehicle_scan_v1";report["firmware"]="2.4.5";report["scope"]=scanSelected<0?"candidate_module_scan":"individual_module_scan";
+ report["schema"]="t6_vehicle_scan_v1";report["firmware"]="2.4.6";report["scope"]=scanSelected<0?"candidate_module_scan":"individual_module_scan";
  report["report_id"]=String(esp_random(),HEX)+"-"+String(esp_random(),HEX);
  report["started_uptime_ms"]=started;report["status"]="starting";report["responded"]=0;
  report["installation_list_verified"]=false;report["gateway_installation_list_status"]="not_implemented";report["session_transition_requested"]=false;report["write_enabled"]=false;
@@ -277,7 +278,7 @@ bool vehicleScanPoll(uint32_t now){
 }
 void vehicleScanPage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px}table{width:100%;border-collapse:collapse}td,th{padding:7px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a><h1>Full Vehicle Scan v2.4.5</h1><p>25 candidate CAN links. Park, parking brake, ignition on, engine OFF. No session change, no clearing, no coding. No response is not proof of absence.</p>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px}table{width:100%;border-collapse:collapse}td,th{padding:7px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a><h1>Full Vehicle Scan v2.4.6</h1><p>25 candidate CAN links. Park, parking brake, ignition on, engine OFF. No session change, no clearing, no coding. No response is not proof of absence.</p>";
  h+="<form method='post' action='/vehicle-scan/start'><input type='hidden' name='token' value='"+token+"'><label><input type='checkbox' name='confirm' value='yes' required> Engine will remain OFF</label><p><select name=\'target\'><option value=\'all\'>All 25 candidate links</option><option value=\'01\'>01 Engine</option><option value=\'02\'>02 DSG</option><option value=\'03\'>03 ABS</option><option value=\'08\'>08 HVAC</option><option value=\'10\'>10 Parking aid</option><option value=\'13\'>13 ACC</option><option value=\'15\'>15 Airbag</option><option value=\'17\'>17 Instruments</option><option value=\'18\'>18 Heater</option><option value=\'55\'>55 Headlights</option></select> <button>Start vehicle scan</button></p></form><form method='post' action='/vehicle-scan/stop'><input type='hidden' name='token' value='"+token+"'><button>Stop scan</button></form><p><a href='/vehicle-scan/report.json' download='t6-vehicle-scan.json'>Download JSON</a></p>";
  h+="<p>Status: "+esc(scanResult)+"</p><table><tr><th>Address</th><th>Candidate module</th><th>Response</th><th>Fault evidence count</th></tr>";
  for(JsonObjectConst v:scanReport["modules"].as<JsonArrayConst>()){
@@ -292,7 +293,7 @@ void vehicleScanPage(){
 void serviceWorksheet(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  web.send(200,"text/html; charset=utf-8",R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DPF service worksheet</title><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}label{display:block;margin:10px 0}input,textarea,select,button{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}input[type=number]{width:160px}textarea{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #ddd}</style>
-<a href="/">Home</a> | <a href="/adaptation-research">Adaptation research</a><h1>DPF Service Worksheet v2.4.5</h1>
+<a href="/">Home</a> | <a href="/adaptation-research">Adaptation research</a><h1>DPF Service Worksheet v2.4.6</h1>
 <p>Offline maintenance record. Nothing on this page is transmitted to the vehicle. Enter actual measurements only. No value is recommended or authorized.</p>
 <section><h2>Physical service</h2><label>Service date <input id="date" type="date"></label><label>Service type <select id="type"><option value="">Not specified</option><option value="cleaned">Removed and cleaned</option><option value="replaced">Replaced</option><option value="other">Other</option></select></label>
 <label>Pressure before cleaning (mbar) <input id="beforePressure" type="number" step="any"></label><label>Pressure after cleaning (mbar) <input id="afterPressure" type="number" step="any"></label><label>Bench test flow and conditions <textarea id="conditions" maxlength="1000"></textarea></label>
@@ -310,11 +311,11 @@ function validate(d){
 }
 async function load(id){const file=el(id).files[0];if(!file||file.size>262144)throw Error('Select JSON file under 256 KiB');return validate(JSON.parse(await file.text()));}
 function snapshot(d){return {report_id:d.report_id,firmware:d.firmware,parameters:d.parameters};}
-function comparable(a,b){return a&&b&&a.status==='candidate_only'&&b.status==='candidate_only'&&a.did===b.did&&a.unit===b.unit&&a.payload_bytes===b.payload_bytes&&Number.isFinite(a.candidate_value)&&Number.isFinite(b.candidate_value);}
+function comparable(a,b){return a&&b&&a.status==='candidate_only'&&b.status==='candidate_only'&&a.did===b.did&&a.unit===b.unit&&a.payload_bytes===b.payload_bytes&&(a.did!=='208C'||(a.raw_type==='int16_be_candidate'&&b.raw_type===a.raw_type))&&Number.isFinite(a.candidate_value)&&Number.isFinite(b.candidate_value);}
 for(const id of ['first','second'])el(id).onchange=()=>{comparison=null;el('comparison').textContent='Files changed; run comparison again.';};
 el('compare').onclick=async()=>{comparison=null;try{const a=await load('first'),b=await load('second');if(a.report_id===b.report_id)throw Error('Select different reports');const rows=keys.map(k=>{const x=a.parameters[k],y=b.parameters[k];return {parameter:k,before:x||null,after:y||null,delta:comparable(x,y)?y.candidate_value-x.candidate_value:null};});comparison={before:snapshot(a),after:snapshot(b),rows,experimental:true,same_vehicle_user_responsibility:true};el('comparison').textContent=rows.map(r=>r.parameter+': '+(r.before?.candidate_value??'unavailable')+' -> '+(r.after?.candidate_value??'unavailable')+'; delta '+(r.delta===null?'not comparable':r.delta.toFixed(3))).join('\n');}catch(e){el('comparison').textContent=e.message;}};
 function number(id){const s=el(id).value;if(s==='')return null;const n=Number(s);if(!Number.isFinite(n)||!el(id).checkValidity())throw Error('Invalid measurement: '+id);return n;}
-el('export').onclick=()=>{try{const d={schema:'t6_dpf_service_worksheet_v1',firmware:'2.4.5',exported_at_utc:new Date().toISOString(),service_date:el('date').value||null,service_type:el('type').value||null,measurements_user_supplied:{bench_before_mbar:number('beforePressure'),bench_after_mbar:number('afterPressure'),bench_conditions:el('conditions').value,engine_off_mbar:number('offPressure'),warm_idle_mbar:number('idlePressure'),rpm_2500_mbar:number('rpmPressure'),residual_ash_g:number('residual'),proposed_ash_g:number('target'),evidence:el('evidence').value},comparison,adaptation_performed:false,authorization_configured:false,write_channel_verified:false};const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='t6-dpf-service-worksheet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('message').textContent='Worksheet export requested. No ECU action.';}catch(e){el('message').textContent=e.message;}};
+el('export').onclick=()=>{try{const d={schema:'t6_dpf_service_worksheet_v1',firmware:'2.4.6',exported_at_utc:new Date().toISOString(),service_date:el('date').value||null,service_type:el('type').value||null,measurements_user_supplied:{bench_before_mbar:number('beforePressure'),bench_after_mbar:number('afterPressure'),bench_conditions:el('conditions').value,engine_off_mbar:number('offPressure'),warm_idle_mbar:number('idlePressure'),rpm_2500_mbar:number('rpmPressure'),residual_ash_g:number('residual'),proposed_ash_g:number('target'),evidence:el('evidence').value},comparison,adaptation_performed:false,authorization_configured:false,write_channel_verified:false};const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='t6-dpf-service-worksheet.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('message').textContent='Worksheet export requested. No ECU action.';}catch(e){el('message').textContent=e.message;}};
 </script>)HTML");
 }
 // Read-only evidence manifest for an offline diagnostic database.
@@ -322,7 +323,7 @@ void evidenceJson(){
  if(!auth())return;
  web.sendHeader("Cache-Control","no-store");
  DynamicJsonDocument d(8192);
- d["schema"]="t6_diagnostic_evidence_v1";d["firmware"]="2.4.5";
+ d["schema"]="t6_diagnostic_evidence_v1";d["firmware"]="2.4.6";
  d["source"]="cached research report; no live query";
  d["report_id"]=researchReport["report_id"];d["report_status"]=researchReport["status"];
  d["default_confirmed"]=researchReport["default_confirmed"];
@@ -346,7 +347,7 @@ void evidenceJson(){
 }
 void evidencePage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a> | <a href='/adaptation-research'>Research</a><h1>Diagnostic Evidence v2.4.5</h1>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}</style><a href='/'>Home</a> | <a href='/adaptation-research'>Research</a><h1>Diagnostic Evidence v2.4.6</h1>";
  h+="<section><p>Cached report: "+esc(String(researchReport["report_id"]|"None"))+"; status: "+esc(String(researchReport["status"]|"Not tested"))+"</p><p>ASAM: "+esc(String(researchReport["asam_dataset_reported"]|"Unavailable"))+"</p><p>Read-only evidence. No database or authorization is loaded into ECU. No new CAN request.</p><a href='/diagnostic-evidence/report.json'>Export diagnostic evidence JSON</a></section>";
  h+="<section><h2>Read candidates</h2><table><tr><th>DID</th><th>Label</th><th>Raw observation</th></tr>";
  for(const auto& p:probes){char did[5];snprintf(did,sizeof(did),"%04X",p.did);h+="<tr><td>"+String(did)+"</td><td>"+esc(String(p.label))+"</td><td>"+esc(String(researchReport["parameters"][p.label]["raw_hex"]|"Not observed"))+"</td></tr>";}
@@ -355,7 +356,7 @@ void evidencePage(){
 }
 void researchPage(){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
- String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}button{padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href='/'>Home</a> | <a href='/dpf-service'>DPF service</a> | <a href='/dpf-worksheet'>Service worksheet</a><h1>Adaptation Research v2.4.5</h1>";
+ String h="<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:16px system-ui;max-width:900px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section{background:white;padding:16px;border-radius:8px;margin:12px 0}button{padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><a href='/'>Home</a> | <a href='/dpf-service'>DPF service</a> | <a href='/dpf-worksheet'>Service worksheet</a><h1>Adaptation Research v2.4.6</h1>";
  h+="<section><b>"+esc(researchResult)+"</b><p>Park, parking brake, ignition on, engine off. Read-only research. No security access request or write.</p><form method='post' action='/adaptation-research/read'><input type='hidden' name='token' value='"+token+"'><button "+String(running?"disabled":"")+">Read ECU identity and DPF baseline</button></form></section>";
  h+="<section><h2>Authorization and adaptation</h2><p>Security Access: not configured (actual ECU lock state unknown).</p><p>IDE07903: address, encoding, conditions and authorization not verified.</p><button disabled>Authorize</button> <button disabled>Write Ash Mass</button><p>406C is a read candidate only. No reset or regeneration.</p></section>";
  h+="<section><h2>ECU identity verification</h2><p>ASAM: "+esc(String(researchReport["asam_dataset_reported"]|"Unavailable"))+"; match: "+String(researchReport["asam_dataset_verified"].as<bool>()?"yes":"no")+"; hardware: "+String(researchReport["hardware_matches"].as<bool>()?"match":"unverified")+"; supplier software: "+String(researchReport["supplier_software_matches"].as<bool>()?"match":"unverified")+"</p><p>Dataset revision and service procedure not verified.</p></section><section><h2>Original Ash candidate</h2>";
@@ -371,7 +372,7 @@ void researchPage(){
 void page(bool isDpf){
  if(!auth())return;web.sendHeader("Cache-Control","no-store");
  String h=R"HTML(<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px system-ui;max-width:860px;margin:20px auto;padding:16px;background:#eef2f6;color:#172335}section,table{background:white;padding:12px;border-radius:8px}td,th{padding:8px;text-align:left;border-bottom:1px solid #ddd}button{padding:12px;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}.warning{color:#925000}</style><a href="/">Back</a> | <a href="/service-session">Session</a> | <a href="/dpf-service">DPF</a>)HTML";
- h+=isDpf?"<h1>DPF Service Manager v2.4.5</h1>":"<h1>Diagnostic Session Manager v2.4.5</h1>";
+ h+=isDpf?"<h1>DPF Service Manager v2.4.6</h1>":"<h1>Diagnostic Session Manager v2.4.6</h1>";
  DynamicJsonDocument& view=isDpf?dpfReport:sessionReport;
  String viewResult=isDpf?dpfResult:sessionResult;
  h+="<section><b>"+esc(viewResult)+"</b><p>Engine only. Park, parking brake, ignition on, engine off. Security Access not configured. No adaptation writes.</p>";

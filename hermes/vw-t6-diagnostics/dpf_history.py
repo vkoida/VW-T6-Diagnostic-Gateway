@@ -3,6 +3,7 @@
 import argparse, datetime as dt, json, math, os, sqlite3, re
 from pathlib import Path
 from vehicle import config, setting
+from dpf_value import normalize_measured, normalize_rows
 TOPIC="vehicle/t6/diagnostics/profile"
 EGT_TOPIC="vehicle/t6/diagnostics/dpf_standard_raw"
 EGT_NAMES=tuple("egt_b1s"+str(i) for i in range(1,5))
@@ -19,7 +20,7 @@ def open_db(path):
     return db
 def parse(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8","2.3.9","2.3.10","2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.5") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.3","2.3.4","2.3.5","2.3.6","2.3.7","2.3.8","2.3.9","2.3.10","2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.4","2.4.5","2.4.6") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("experimental") is not True: return None
     name=d.get("name")
     if name not in DIDS or d.get("did")!=DIDS[name]: return None
     raw=d.get("response_hex","")
@@ -29,10 +30,13 @@ def parse(payload):
     if valid and (type(val) not in (int,float) or not math.isfinite(val) or not raw.upper().startswith("62"+DIDS[name])): return None
     scale,offset=d.get("scale"),d.get("offset")
     if any(type(x) not in (float,int) or not math.isfinite(x) for x in (scale,offset)): return None
+    if name=="dpf_soot_measured" and valid:
+        val=normalize_measured(raw,scale,offset)
+        valid=val is not None
     return (now(),name,raw,val if valid else None,str(d.get("unit",""))[:20],int(valid),scale,offset,int(d.get("uptime_ms",0)))
 def parse_egt(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.9","2.3.10","2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.5") or d.get("pid")!="78" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168":return []
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.9","2.3.10","2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.4","2.4.5","2.4.6") or d.get("pid")!="78" or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168":return []
     raw=d.get("raw_hex","")
     if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw):return []
     p=bytes.fromhex(raw)
@@ -45,7 +49,7 @@ def parse_egt(payload):
     return rows
 def parse_pressure(payload):
     d=json.loads(payload)
-    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.5") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("pid") not in PRESSURE_NAMES:return []
+    if not isinstance(d,dict) or d.get("firmware") not in ("2.3.11","2.3.12","2.3.13","2.3.14","2.4","2.4.1","2.4.2","2.4.3","2.4.4","2.4.5","2.4.6") or d.get("ecu_part")!="04L906056KG" or d.get("ecu_software")!="6168" or d.get("pid") not in PRESSURE_NAMES:return []
     pid=d["pid"];raw=d.get("raw_hex","")
     if not isinstance(raw,str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}){0,256}",raw):return []
     p=bytes.fromhex(raw)
@@ -83,6 +87,7 @@ def summary(db,hours):
     result={}
     for name in tuple(DIDS)+EGT_NAMES+tuple(PRESSURE_NAMES.values()):
         rows=db.execute("SELECT observed,raw,value,unit,valid,scale,offset FROM samples WHERE name=? AND observed>=? ORDER BY observed,id",(name,cutoff)).fetchall()
+        rows=normalize_rows(name,rows)
         good=[r for r in rows if r[4]]
         variants={(r[5],r[6],r[3]) for r in good}
         result[name]={"samples":len(rows),"valid_samples":len(good),"latest":dict(zip(("observed","raw","candidate_value","unit","valid","scale","offset"),rows[-1])) if rows else None,"min":min(r[2] for r in good) if good and len(variants)==1 else None,"max":max(r[2] for r in good) if good and len(variants)==1 else None,"mixed_calibration":len(variants)>1}

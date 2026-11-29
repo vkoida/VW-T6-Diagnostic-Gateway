@@ -38,3 +38,5 @@ cards:
       - sensor.volkswagen_t6_egt_bank_1_sensor_2
       - sensor.volkswagen_t6_egt_bank_1_sensor_3
       - sensor.volkswagen_t6_egt_bank_1_sensor_4
+
+# v2.4.6: measured soot may be negative. Use history-graph or a gauge with negative minimum (e.g. -10); old HA history is not rewritten.

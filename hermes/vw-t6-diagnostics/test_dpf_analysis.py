@@ -14,6 +14,13 @@ class AnalysisTest(unittest.TestCase):
         self.assertIsNone(analyze(db,24,now)["parameters"]["dpf_ash"]["net_change"])
         self.assertIsNone(analyze(db,24,now)["parameters"]["dpf_soot_calc"]["latest_candidate"])
         db.close()
+    def test_legacy_signed_history(self):
+        db=sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE samples(id INTEGER PRIMARY KEY, observed TEXT,name TEXT,raw TEXT,value REAL,unit TEXT,valid INTEGER,scale REAL,offset REAL)")
+        now=dt.datetime(2026,1,1,tzinfo=dt.timezone.utc)
+        db.execute("INSERT INTO samples(observed,name,raw,value,unit,valid,scale,offset) VALUES(?,?,?,?,?,?,?,?)",(now.isoformat(),"dpf_soot_measured","62208CFF04",652.84,"g",1,.01,0))
+        self.assertAlmostEqual(analyze(db,24,now)["parameters"]["dpf_soot_measured"]["latest_candidate"],-2.52)
+        self.assertEqual(db.execute("SELECT value FROM samples").fetchone()[0],652.84)
     def test_worksheet(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"w.json";p.write_text(json.dumps({"schema":"t6_dpf_service_worksheet_v1","measurements_user_supplied":{"bench_before_mbar":40,"bench_after_mbar":10,"residual_ash_g":12}}))
