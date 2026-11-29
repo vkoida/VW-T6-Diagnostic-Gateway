@@ -56,3 +56,6 @@ Persistent AUTO DPF default ON on ignition-switched installation; local admin to
 
 ## v2.4.6 signed soot candidate
 DID 208C is interpreted as signed big-endian int16, experimentally; FF04 at scale 0.01 is -2.52 g. FFFF remains unavailable conservatively. History summary and trend reinterpret old valid raw samples without changing SQLite records. Never diagnose a physical negative soot mass or use this as a service authorization. Existing regen_analysis.py remains hypothesis-only.
+
+## v2.4.7 Persistent DPF History — overrides older live-first instructions
+For any question about DPF state, last readings or last trip first run `python3 /opt/data/skills/vw-t6-diagnostics/dpf_journal.py latest`. For last regeneration run `python3 /opt/data/skills/vw-t6-diagnostics/dpf_journal.py journal --hours 2160`. No MQTT connection needed. Report timestamps, stale flag and last attempt separately. If data absent/stale, check collector health and use HA history read-only via vehicle.py entities/history when configured. Never silently label HA state changes as RAW samples or confirmed regeneration. `vehicle.py dpf` now means offline last-known, `dpf_live` means live-only. No automatic wake or vehicle writes. Lower-confidence counter reset with soot drop is not verified regeneration. If both sources unavailable report missing evidence.

@@ -82,3 +82,6 @@ Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchange
 
 ## v2.4.6
 [DPF Data Correction](docs/versions/v2.4.6.md) — signed 208C candidate, negative chart range, backward-compatible history normalization. Branch `v2.4.6-dpf-data-correction`.
+
+## v2.4.7
+[Persistent DPF History](docs/versions/v2.4.7.md) — Pi integration release, firmware remains v2.4.6; branch `v2.4.7-persistent-dpf-history`.

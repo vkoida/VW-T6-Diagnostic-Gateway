@@ -59,9 +59,12 @@ def history(c,entity,hours):
     vals=[r['value'] for r in samples]
     return {'entity':entity,'hours':hours,'count':len(vals),'min':min(vals) if vals else None,'max':max(vals) if vals else None,'first':samples[0] if samples else None,'last':samples[-1] if samples else None,'samples':samples[-200:],'note':'State changes, not uniformly sampled; unavailable states omitted.'}
 def main():
-    p=argparse.ArgumentParser();p.add_argument('command',choices=['status','telemetry','dtc','dpf','report','entities','history','diagnostics','freeze_frame','readiness']);p.add_argument('--seconds',type=int,default=12);p.add_argument('--entity');p.add_argument('--save',help='Save observed JSON to a new local file; never overwrite');p.add_argument('--hours',type=int,default=24);a=p.parse_args();c=config()
+    p=argparse.ArgumentParser();p.add_argument('command',choices=['status','telemetry','dtc','dpf','report','entities','history','diagnostics','freeze_frame','readiness','dpf_latest','dpf_journal','dpf_live']);p.add_argument('--seconds',type=int,default=12);p.add_argument('--entity');p.add_argument('--save',help='Save observed JSON to a new local file; never overwrite');p.add_argument('--hours',type=int,default=24);a=p.parse_args();c=config()
     if a.command=='entities': return entities(c)
     if a.command=='history': return history(c,a.entity,max(1,min(168,a.hours)))
+    if a.command in ('dpf','dpf_latest','dpf_journal'):
+        from dpf_journal import read_report
+        return read_report(setting(c,'DPF_HISTORY_DB','/opt/data/t6-analytics/history.sqlite3'),'journal' if a.command=='dpf_journal' else 'latest',max(1,min(2160,a.hours)))
     r=snapshot(c,max(6,min(60,a.seconds)))
     if a.command in ('diagnostics','freeze_frame','readiness','dtc'):
         wanted={'freeze_frame':lambda s:s.startswith('freeze_'),'readiness':lambda s:s=='readiness','dtc':lambda s:s in ('stored','pending','permanent','clear_result')}
@@ -71,7 +74,7 @@ def main():
             fd=os.open(a.save,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,'w') as stream: json.dump(result,stream,ensure_ascii=False,indent=2)
         return result
-    if a.command=='dpf': return {'adapter_live':r['adapter_live'],'telemetry':{k:v for k,v in r['telemetry'].items() if k.startswith('experimental_')},'raw':r['experimental_profile'],'note':r['note']}
+    if a.command=='dpf_live': return {'adapter_live':r['adapter_live'],'telemetry':{k:v for k,v in r['telemetry'].items() if k.startswith('experimental_')},'raw':r['experimental_profile'],'note':r['note']}
     return r
 if __name__=='__main__':
     try: print(json.dumps(main(),ensure_ascii=False,indent=2))
