@@ -1,0 +1,19 @@
+[Unit]
+Description=VW T6 read-only telemetry and observed trip recorder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=REPLACE_HOST_USER
+WorkingDirectory=/opt/t6-analytics/hermes/vw-t6-diagnostics
+EnvironmentFile=/etc/t6-analytics.env
+ExecStart=/opt/t6-analytics/.venv/bin/python trip_recorder.py collect --db /home/sollen/hermes-vehicle/data/t6-analytics/vehicle_history.sqlite3 --days 90
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

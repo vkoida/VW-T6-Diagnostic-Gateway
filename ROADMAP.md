@@ -98,3 +98,6 @@ Local PDF full-text search and page retrieval for Hermes. Firmware v2.4 unchange
 
 ## v2.4.7
 [Persistent DPF History](docs/versions/v2.4.7.md) — Pi integration release, firmware remains v2.4.6; branch `v2.4.7-persistent-dpf-history`.
+
+## v2.4.8
+[Vehicle Trip Recorder](docs/versions/v2.4.8.md) — separate host telemetry SQLite, trip summaries and comparisons. Branch `v2.4.8-vehicle-trip-recorder`. Firmware remains v2.4.6.
